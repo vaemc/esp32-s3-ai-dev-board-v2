@@ -1,0 +1,25 @@
+# ESP-IDF build artifacts
+build/
+dist/
+releases/
+managed_components/
+components/
+dependencies.lock
+sdkconfig
+sdkconfig.old
+
+# Generated / local
+.env
+.DS_Store
+.cache
+.clangd
+*.pyc
+__pycache__/
+*.bin
+.vscode/
+.idea/
+.devcontainer/
+
+# XiaoZhi generated headers
+**/main/assets/lang_config.h
+**/mmap_generate_*.h

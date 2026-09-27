@@ -1,0 +1,10 @@
+{
+    "type": "esp32-s3-ai-dev-board",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "esp32-s3-ai-dev-board",
+            "sdkconfig_append": []
+        }
+    ]
+}
