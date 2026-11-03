@@ -1,6 +1,7 @@
-#include "HttpServer.hpp"
-#include "MotorDriver.hpp"
-#include "WifiSta.hpp"
+#include "drive_controller.hpp"
+#include "http_server.hpp"
+#include "speaker.hpp"
+#include "wifi_sta.hpp"
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -10,9 +11,10 @@ static constexpr const char *TAG = "Main";
 
 extern "C" void app_main(void)
 {
-    ESP_LOGI(TAG, "ESP32-S3 motor web controller starting");
+    ESP_LOGI(TAG, "ESP32-S3 omni-wheel controller starting");
 
-    MotorDriver::instance().init();
+    DriveController::instance().init();
+    ESP_ERROR_CHECK(Speaker::instance().init());
 
     static WifiSta wifi;
     wifi.start();
