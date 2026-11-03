@@ -1,6 +1,7 @@
 #include "wifi_board.h"
 #include "codecs/no_audio_codec.h"
 #include "display/display.h"
+#include "usb_uvc_camera.h"
 #include "config.h"
 
 #include <driver/gpio.h>
@@ -10,6 +11,8 @@
 
 class Esp32S3AiDevBoard : public WifiBoard {
 private:
+    UsbUvcCamera* camera_ = nullptr;
+
     void InitializeSpeakerAmp() {
         // NS4168 CTRL levels: 0~0.4V shutdown, 0.9~1.15V left, 1.5V~VDD right.
         // Board has 10k pull-up to 3.3V => right channel. Drive high to keep that mode.
@@ -24,9 +27,16 @@ private:
         gpio_set_level(AUDIO_I2S_SPK_GPIO_CTRL, 1);
     }
 
+    void InitializeCamera() {
+        ESP_LOGI(TAG, "Init USB UVC camera (DM=GPIO%d DP=GPIO%d)", USB_CAMERA_DM_GPIO,
+                 USB_CAMERA_DP_GPIO);
+        camera_ = new UsbUvcCamera();
+    }
+
 public:
     Esp32S3AiDevBoard() {
         InitializeSpeakerAmp();
+        InitializeCamera();
     }
 
     virtual Display* GetDisplay() override {
@@ -43,6 +53,10 @@ public:
             AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN,
             I2S_STD_SLOT_LEFT);
         return &audio_codec;
+    }
+
+    virtual Camera* GetCamera() override {
+        return camera_;
     }
 };
 

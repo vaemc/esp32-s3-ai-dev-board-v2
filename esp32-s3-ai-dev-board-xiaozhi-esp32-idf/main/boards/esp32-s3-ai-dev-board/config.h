@@ -24,4 +24,8 @@
 #define VOLUME_UP_BUTTON_GPIO   GPIO_NUM_NC
 #define VOLUME_DOWN_BUTTON_GPIO GPIO_NUM_NC
 
+// USB OTG Host UVC (same pins as esp32-s3-ai-dev-board-test-idf)
+#define USB_CAMERA_DM_GPIO      GPIO_NUM_19
+#define USB_CAMERA_DP_GPIO      GPIO_NUM_20
+
 #endif // _BOARD_CONFIG_H_
