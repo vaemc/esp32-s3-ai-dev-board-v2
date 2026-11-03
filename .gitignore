@@ -16,6 +16,9 @@ sdkconfig.old
 *.pyc
 __pycache__/
 *.bin
+# Keep packaged flash images next to each example
+!esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin
+!esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin
 .vscode/
 .idea/
 .devcontainer/
