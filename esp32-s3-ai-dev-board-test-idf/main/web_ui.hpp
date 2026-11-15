@@ -382,7 +382,7 @@ async function poll(){
   try{
     const s=await api('/api/status');
     $('#aliveDot').classList.add('on');
-    $('#aliveText').textContent='在线 · AP 192.168.4.1';
+    $('#aliveText').textContent=(s.ssid?s.ssid+' · ':'')+'192.168.4.1';
     if(activeTab==='camera'){
       $('#camStatus').textContent=s.camera_connected?'UVC 已连接 · MJPEG':'等待 UVC 设备…';
     }

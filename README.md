@@ -1,23 +1,125 @@
 # ESP32-S3 AI 开发板 · 官方例程合集
 
-本仓库面向 **ESP32-S3 AI 开发板**（建议规格：ESP32-S3 **N16R8**，16MB Flash + 8MB Octal PSRAM），提供三套可直接烧录的 ESP-IDF 示例，覆盖板载外设从「点亮验证」到「语音对话 / 运动控制」的完整路径。
+本仓库面向 **ESP32-S3 AI 开发板**（建议规格：ESP32-S3 **N16R8**，16MB Flash + 8MB Octal PSRAM），提供可直接烧录的 ESP-IDF 示例，覆盖板载外设从「点亮验证」到「语音对话」的完整路径。
 
-板子能力概览：
+根目录主要包含：
+
+| 内容 | 路径 | 作用 |
+|------|------|------|
+| 综合硬件自检 | [`esp32-s3-ai-dev-board-test-idf`](esp32-s3-ai-dev-board-test-idf/) | SoftAP 网页调试台：电机 / 舵机 / USB 摄像头 |
+| 小智 AI 语音助手 | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/) | 离线唤醒、大模型对话、看图问答 |
+| 预编译固件（test） | [`esp32-s3-ai-dev-board-test-idf/...test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin) | 合并包，可直接烧录做开箱自检 |
+| 预编译固件（xiaozhi） | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/...xiaozhi....bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin) | 合并包，可直接烧录体验语音助手 |
+
+板子能力与二者关系可以理解为：
+
+```text
+手机 / 电脑（浏览器或小智配网）
+        │  Wi-Fi（SoftAP 或 STA）
+        ▼
+ESP32-S3 AI 开发板固件（二选一）
+        │
+        ├── 四路电机（L9110S 一类双脚驱动）
+        ├── 七路扩展 IO（舵机 / 传感器 / 显示）
+        ├── 麦克风 + NS4168 扬声器
+        └── USB OTG 摄像头（GPIO19/20）
+```
 
 | 能力 | 说明 |
 |------|------|
-| USB 摄像头 | USB OTG Host + UVC（MJPEG），GPIO19/20 |
+| USB 摄像头 | USB OTG Host + UVC（MJPEG），GPIO19/20；端子 **MX1.25**，线序 `5V · D− · D+ · GND` |
 | 麦克风 | 独立 I2S 采集，可做语音唤醒与对话 |
-| 扬声器 | NS4168 I2S 功放，可播 TTS / 远程喊话 |
+| 扬声器 | NS4168 I2S 功放，可播 TTS；外接端子 **MX1.25** |
 | 四路电机 | 双脚控制（高低电平或 PWM），适合小车 / 履带 |
-| 七路扩展 | 舵机（或同脚位传感器）驱动，适合机械臂 / 云台 |
+| 七路扩展 IO | 可接 **7 路舵机**，或改接 LCD / OLED、温湿度等传感器与模块 |
 
-```
-esp32-s3-ai-dev-board/
-├── esp32-s3-ai-dev-board-test-idf/           # 综合硬件自检（推荐先跑）
-├── esp32-s3-ai-dev-board-omni-wheel-idf/     # 三轮全向轮网页遥控 + 喊话
-└── esp32-s3-ai-dev-board-xiaozhi-esp32-idf/  # 小智 AI 语音对话 + 看图问答
-```
+> **建议：** 先烧 `test-idf` 确认电机 / 舵机 / 摄像头正常，再进入小智例程。  
+> **供电：** USB **只能烧录 / 调试**，**不给电机、舵机、板载 5V 外设供电**；要让电机 / 舵机转动，必须外接 **6–15V** 锂电池（见下文「供电与接线」）。
+
+---
+
+## 供电与接线（务必先读）
+
+### 电压与电池
+
+| 项目 | 要求 |
+|------|------|
+| 外接电源范围 | **6–15V**（不得超过 15V） |
+| 推荐方案 | **2 节锂电池串联**（约 7.4V）即可驱动电机 / 舵机 |
+| 最多支持 | **3 节锂电池串联**（约 11.1V，仍须 ≤ 15V） |
+| 正负极 | **严禁接反**，接反可能烧毁板子 |
+
+### USB 口说明（只烧录，不给电机 / 5V）
+
+- 板载 **USB 口仅用于烧录程序与串口调试**（给 ESP32-S3 最小系统供电）。  
+- **USB 不给电机供电，也不给舵机 / 扩展口所需的 5V 供电。**  
+- 只插 USB 时：可以烧录、跑程序；但 **电机不会转、舵机一般不动**（缺外接动力电与有效 5V）。  
+- 测电机、测舵机、接大电流负载前，必须先接好 **6–15V 外接锂电池**。
+
+使用注意：
+
+1. 上电前核对外接电源 **+ / −**，接反会烧毁板子。  
+2. 外接电源 **6–15V**；推荐 2 节串联，最多 3 节串联。  
+3. 电机 / 舵机堵转、短路电流很大，请用带保护电池或加装保险丝。  
+4. 仅烧录调试可用 USB；跑车、测电机、接舵机前必须接外电。
+
+---
+
+## 推荐上手路径（最少步骤）
+
+### 你只想马上验证硬件
+
+1. 确认板型为 **ESP32-S3 N16R8**。  
+2. **外接 6–15V 锂电池**（推荐 **2 节串联**，最多 3 节）；USB **只用于烧录**，不能给电机 / 舵机 / 5V 供电。  
+3. **直接烧录** [`esp32-s3-ai-dev-board-test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin)（见下文「预编译固件」），无需先编译。  
+4. 手机/电脑连接开放热点 **`ESP32-S3-AI-Board-XXXXXX`**（无密码；`XXXXXX` 为 SoftAP MAC 后 3 字节）。  
+5. 浏览器打开 `http://192.168.4.1/`，用三个 Tab 测电机、舵机、摄像头。  
+6. **串口监控请走 UART**（摄像头占用 OTG 时不要用 USB-JTAG）。
+
+### 你想做 AI 语音助手 / 看图问答
+
+1. 烧录 [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin)，或按源码用 `scripts/build.py` 编译。  
+2. 按小智流程配网、绑定；烧录与日志走 **UART**。  
+3. **若板子已接好 USB 摄像头**：唤醒小智后可直接问她「**你看到了什么**」，她会拍照并描述画面。  
+4. 体验唤醒、对话；若要通过 MCP 控电机 / 舵机，同样须先接好 **6–15V 外接锂电池**。
+
+### 你想二次开发
+
+1. 按官方文档安装 ESP-IDF v6.1：  
+   https://docs.espressif.com/projects/esp-idf/zh_CN/release-v6.1/esp32/get-started/index.html  
+2. 改硬件自检 / HTTP API → `esp32-s3-ai-dev-board-test-idf`  
+3. 改板级适配 / 语音能力 → `esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/`
+
+---
+
+## 烧录与调试口说明（务必先读）
+
+本板涉及 **两套 USB 相关路径**，容易踩坑：
+
+| 用途 | 怎么接 | 说明 |
+|------|--------|------|
+| 烧录 / 串口日志 | **UART**（板载 USB-Serial 或外接 USB-TTL） | **仅烧录与调试**；不给电机 / 5V |
+| USB 摄像头 | 板载 **USB OTG**（GPIO19 DM / GPIO20 DP） | 启用 Host 后 **不要** 再用 USB-JTAG 当控制台 |
+
+要点：
+
+1. 涉及摄像头的固件（`test-idf`、`xiaozhi`）会关闭 USB-Serial-JTAG，把 GPIO19/20 留给 OTG Host。  
+2. 芯片目标一律按 **`esp32s3`**；Flash / PSRAM 按 N16R8（16MB + 8MB Octal）理解。  
+3. **电机 / 舵机必须外接 6–15V 锂电池**（推荐 2 节串联，最多 3 节）；USB 不能代替动力电。  
+4. 堵转与短路电流很大，请用带保护电源，并注意极性。
+
+### ESP32-S3 无法烧录完整排查
+
+若 Upload 失败、一直 Connecting / Timed out，按下面顺序排查：
+
+1. **降低烧录波特率**  
+   高波特率易不稳定。可把 `921600` 降到 **`460800` / `115200`** 后重试。  
+2. **核对选择正确串口**  
+   确认选中的是本板 **UART 对应 COM / tty**，不要选成摄像头 OTG 口。  
+3. **更换 USB 2.0 接口烧录**  
+   尽量用电脑 **原生 USB 2.0** 口；USB 3.0 更容易出现供电干扰、烧录中断。  
+4. **数据线与供电**  
+   使用可传数据的线（不要只能充电的线）；必要时换线 / 换口再试。
 
 ---
 
@@ -30,11 +132,9 @@ esp32-s3-ai-dev-board/
 | 综合硬件测试 | [`esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin) | ~1.1 MB |
 | 小智 AI 语音助手 | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin) | ~8.6 MB |
 
-> `omni-wheel-idf` 暂未附带预编译包，需本地 `idf.py build flash`。
-
 ### 命令行烧录（esptool）
 
-把 `PORT` 换成实际串口（如 `/dev/ttyUSB0`、`COM3`），并确认烧录口是 **UART**（USB 摄像头占用 OTG 时不要用 USB-JTAG）：
+把 `PORT` 换成实际串口（如 `/dev/ttyUSB0`、`COM3`）：
 
 ```bash
 # 综合硬件测试
@@ -46,38 +146,62 @@ esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
   esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin
 ```
 
-也可使用乐鑫 **Flash Download Tool**：芯片选 ESP32-S3，勾选 SPI FLASH，地址填 `0x0`，选择对应 `.bin` 后开始。
+### 图形工具
 
-烧录完成后的使用方式与下文各示例「快速开始」一致（test 连 SoftAP 打开网页；xiaozhi 按小智流程配网对话）。
+也可用乐鑫 **Flash Download Tool**：
+
+1. 芯片选 **ESP32-S3**  
+2. 勾选 SPI FLASH，路径选对应 `.bin`  
+3. 地址填 **`0x0`**  
+4. 选择正确 COM 口后开始
+
+烧录完成后的使用方式与下文各示例「快速开始」一致。
 
 ---
 
-## 三个示例怎么选
+## 两个示例怎么选
 
 | 示例 | 定位 | 适合谁 | 主要用到的外设 |
 |------|------|--------|----------------|
-| [test-idf](#1-综合硬件测试--esp32-s3-ai-dev-board-test-idf) | 开箱自检 / 外设调试台 | 刚拿到板子、对接硬件、排查接线 | 四路电机、七路舵机、USB 摄像头 |
-| [omni-wheel-idf](#2-三轮全向轮遥控--esp32-s3-ai-dev-board-omni-wheel-idf) | 局域网网页控制的全向轮小车 | 做机器人底盘、运动学、远程喊话 | 三路电机 + 扬声器 |
-| [xiaozhi-esp32-idf](#3-小智-ai-语音助手--esp32-s3-ai-dev-board-xiaozhi-esp32-idf) | 离线唤醒 + 大模型语音对话 | 做 AI 语音入口、看图问答、MCP 控物 | 麦克风、扬声器、USB 摄像头 |
-
-建议顺序：**先 `test-idf` 确认电机 / 舵机 / 摄像头都正常**，再按需求进入全向轮或小智例程。
+| [test-idf](#1-综合硬件测试--esp32-s3-ai-dev-board-test-idf) | 开箱自检 / 外设调试台 | 刚拿到板子、对接硬件、排查接线 | 四路电机、七路扩展 IO、USB 摄像头 |
+| [xiaozhi-esp32-idf](#2-小智-ai-语音助手--esp32-s3-ai-dev-board-xiaozhi-esp32-idf) | 离线唤醒 + 大模型语音对话 | 做 AI 语音入口、看图问答、MCP 控物 | 麦克风、扬声器、USB 摄像头 |
 
 ---
 
 ## 1. 综合硬件测试 · `esp32-s3-ai-dev-board-test-idf`
 
-**作用：** 把开发板当成「带网页的调试台」。板子开 SoftAP，手机/电脑连上后打开浏览器，用三个 Tab 分别测电机、舵机、USB 摄像头，无需改代码就能验证硬件是否工作。
+### 是做什么的
 
-### 能做什么
+把开发板当成「带网页的调试台」。板子开 SoftAP，手机/电脑连上后打开浏览器，用三个 Tab 分别测电机、舵机、USB 摄像头，无需改代码就能验证硬件是否工作。
+
+能做什么：
 
 - **四路电机**：高低电平正反转，或 PWM 单独调速（两种模式分开，避免混用）
-- **七路舵机**：0°–180° 独立控制，一键回中（同组 GPIO 也可改接传感器，视你的扩展方案而定）
-- **USB UVC 摄像头**：插入 Full-Speed MJPEG 摄像头后实时预览（MJPEG 流）
+- **七路扩展 IO**：固件默认按舵机测 0°–180°、一键回中；硬件上也可改接 LCD / OLED、温湿度等传感器（需自行改固件）
+- **USB UVC 摄像头**：插入 Full-Speed MJPEG 摄像头后实时预览
+
+更细的引脚、HTTP API、源码结构见 [`esp32-s3-ai-dev-board-test-idf/README.md`](esp32-s3-ai-dev-board-test-idf/README.md)。  
+电机与扩展脚见下文「硬件引脚速查」。
+
+### 适用人群
+
+- 第一次给这块板烧程序的人
+- 需要排查电机 / 舵机 / 摄像头接线的人
+- 做二次开发前想先确认硬件正常的人
+
+### 环境准备
+
+| 项目 | 说明 |
+|------|------|
+| 芯片 | ESP32-S3，推荐 **N16R8** |
+| 工具链 | 直接烧预编译包 **或** ESP-IDF（推荐 **v6.1**） |
+| 组件 | `espressif/usb_host_uvc`（源码编译时由 Component Manager 拉取） |
+| 串口 | **UART** 烧录与监控 |
+| 供电 | 测电机 / 舵机前须外接 **6–15V** 锂电池；USB 只烧录 |
 
 ### 快速开始
 
-**方式 A · 直接烧预编译包**（无需编译）：见上文 [预编译固件](#预编译固件可直接烧录)，烧录  
-`esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin`。
+**方式 A · 直接烧预编译包**（无需编译）：见上文 [预编译固件](#预编译固件可直接烧录)。
 
 **方式 B · 源码编译：**
 
@@ -87,46 +211,25 @@ idf.py set-target esp32s3
 idf.py build flash monitor
 ```
 
-1. 连接 Wi-Fi：`ESP32-S3-AI-Board`（开放网络，无密码）
-2. 浏览器打开：http://192.168.4.1/
-3. 串口监控请走 **UART**（USB-Serial-JTAG 已关闭，GPIO19/20 留给 USB Host）
+### 烧录成功后怎么验证
 
-更完整的引脚表、HTTP API 见该目录下 [README.md](esp32-s3-ai-dev-board-test-idf/README.md)。
-
----
-
-## 2. 三轮全向轮遥控 · `esp32-s3-ai-dev-board-omni-wheel-idf`
-
-**作用：** 演示「运动控制 + 局域网交互」。固件接入三路电机做 **120° 三轮全向** 底盘，浏览器里用摇杆平移、按键原地旋转，并可把电脑/手机麦克风声音推到板载扬声器远程喊话。控制面与媒体面分离，后续可扩展摄像头预览。
-
-### 能做什么
-
-- 全向平移（前/后/左/右及斜向）+ 原地旋转，可叠加
-- REST API：`/api/drive`、`/api/audio/*`、`/api/status`
-- 指令超时约 350 ms 自动停车（断流 failsafe）
-- 浏览器 PCM 喊话 → NS4168 扬声器播放
-
-### 快速开始
-
-```bash
-cd esp32-s3-ai-dev-board-omni-wheel-idf
-idf.py set-target esp32s3
-idf.py build flash monitor
-```
-
-设备以 STA 模式连入你配置的 Wi-Fi（见 `main/wifi_sta.hpp`），串口打印 `http://<ip>/` 后用浏览器打开控制页。
-
-架构与引脚细节见 [README.md](esp32-s3-ai-dev-board-omni-wheel-idf/README.md)。
-
-> 本例默认使用电机 A/B/C 三路；电机 D（GPIO2 / GPIO17）未参与全向解算。若要做四驱或其它底盘，可基于本例改运动学与引脚映射。
+1. 已外接 **6–15V** 锂电池（推荐 2 节串联）；仅 USB 时电机 / 舵机不会动。  
+2. 手机 Wi-Fi 列表中出现 **`ESP32-S3-AI-Board-XXXXXX`**（开放网络）。  
+3. 连接该热点；若提示「无互联网」，选择 **仍要连接**。  
+4. 浏览器打开 `http://192.168.4.1/`。  
+5. 「电机」Tab：按正转 / 反转 / 停止，再试 PWM。  
+6. 「舵机」Tab：拖动角度、一键回中。  
+7. 「摄像头」Tab：插入 UVC 摄像头后应有 MJPEG 预览。
 
 ---
 
-## 3. 小智 AI 语音助手 · `esp32-s3-ai-dev-board-xiaozhi-esp32-idf`
+## 2. 小智 AI 语音助手 · `esp32-s3-ai-dev-board-xiaozhi-esp32-idf`
 
-**作用：** 把开发板变成 **语音交互入口**。基于开源 [小智 XiaoZhi](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/README_zh.md) 固件，已适配本板的麦克风、扬声器和 USB 摄像头：支持离线唤醒、大模型语音对话，并可通过 MCP 调用 `self.camera.take_photo` 看图问答。
+### 是做什么的
 
-### 能做什么
+把开发板变成 **语音交互入口**。基于开源 [小智 XiaoZhi](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/README_zh.md) 固件，已适配本板的麦克风、扬声器和 USB 摄像头：支持离线唤醒、大模型语音对话，并可通过 MCP 调用 `self.camera.take_photo` 看图问答。
+
+能做什么：
 
 - 麦克风采集 + 扬声器播报（simplex I2S）
 - 离线语音唤醒、WebSocket / MQTT+UDP 云端对话
@@ -137,12 +240,30 @@ idf.py build flash monitor
 
 `main/boards/esp32-s3-ai-dev-board/`
 
+更细说明见：
+
+- [`boards/esp32-s3-ai-dev-board/README.md`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/README.md)
+- [`README_zh.md`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/README_zh.md)
+
+### 适用人群
+
+- 做 AI 语音入口、看图问答的人
+- 想通过 MCP 把电机 / 舵机接到对话工具链的人
+
+### 环境准备
+
+| 项目 | 说明 |
+|------|------|
+| 芯片 | ESP32-S3 **N16R8** |
+| 工具链 | **ESP-IDF ≥ 6.0.1，推荐 v6.1**（不支持 IDF 5.x） |
+| 构建入口 | `python3 scripts/build.py esp32-s3-ai-dev-board` |
+| 串口 | **UART**；摄像头占用 OTG |
+
 ### 快速开始
 
-**方式 A · 直接烧预编译包**（无需编译）：见上文 [预编译固件](#预编译固件可直接烧录)，烧录  
-`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`。
+**方式 A · 直接烧预编译包**（无需编译）：见上文 [预编译固件](#预编译固件可直接烧录)。
 
-**方式 B · 源码编译**（需 **ESP-IDF ≥ 6.0.1**，推荐 **v6.1**）：
+**方式 B · 源码编译：**
 
 ```bash
 cd esp32-s3-ai-dev-board-xiaozhi-esp32-idf
@@ -151,30 +272,118 @@ python3 scripts/build.py esp32-s3-ai-dev-board
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
-烧录与日志请走 **UART**；摄像头占用板载 USB OTG（GPIO19/20），勿与 USB-JTAG 控制台抢口。摄像头可热插拔，建议在让 AI「看一看」之前先插好。
+### 烧录成功后怎么验证
 
-板级说明见 [boards/esp32-s3-ai-dev-board/README.md](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/README.md)，小智总览见 [README_zh.md](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/README_zh.md)。
+1. 按小智流程完成配网 / 绑定。  
+2. 唤醒词触发后能进入对话，扬声器有 TTS。  
+3. **已接摄像头时**：对小智说「**你看到了什么**」（或「看一看」），她会拍照并回答画面内容。  
+4. 日志与烧录始终走 UART，勿与摄像头口抢同一物理接口。
+
+> 建议 **上电前插好摄像头**，再问「你看到了什么」。需 Full-Speed UVC MJPEG 摄像头（端子 MX1.25，线序 `5V · D− · D+ · GND`）。
 
 ---
 
-## 硬件引脚速查（三例共用）
+## 硬件引脚速查（两例共用）
 
-### 电机（四路 · L9110S 一类双脚驱动）
+### 电机布局与驱动方式（俯视，车头朝上）
 
-| 电机 | IN1 | IN2 | test-idf | omni-wheel |
-|------|-----|-----|----------|------------|
-| A / Wheel0 | GPIO13 | GPIO14 | ✓ | ✓ |
-| B / Wheel1 | GPIO21 | GPIO47 | ✓ | ✓ |
-| C / Wheel2 | GPIO48 | GPIO1 | ✓ | ✓ |
-| D | GPIO2 | GPIO17 | ✓ | （未用） |
+四路电机由板载 **L9110S** 一类双脚驱动（每路 **IN1 / IN2**）。用法与常见麦克纳姆 / 四驱小车一致。
 
-### 七路舵机 / 扩展 IO（test-idf）
+```text
+        前
+  M1(FL)    M2(FR)
+  M3(BL)    M4(BR)
+        后
+```
+
+| 电机 | 位置 | 别名 | IN1 | IN2 | test-idf |
+|------|------|------|-----|-----|----------|
+| M1 | 左前 FL | A / Wheel0 | GPIO13 | GPIO14 | ✓ |
+| M2 | 右前 FR | B / Wheel1 | GPIO21 | GPIO47 | ✓ |
+| M3 | 左后 BL | C / Wheel2 | GPIO48 | GPIO1 | ✓ |
+| M4 | 右后 BR | D / Wheel3 | GPIO2 | GPIO17 | ✓ |
+
+说明：
+
+- GPIO1 / GPIO2 与 strapping 相关，电机占用时请保证上电电平符合启动要求。  
+- 若实物转向与预期相反：对调该电机两根线，或在固件里改对应轮 `invert` / 极性。  
+- 供电要求见上文「[供电与接线](#供电与接线务必先读)」。
+
+### 电机驱动方式（高低电平正反转 / PWM 调速）
+
+每路电机由 L9110S 的两个输入脚 **IN1 / IN2** 控制。硬件支持两种常用写法：
+
+**1. 高低电平驱动正反转（`test-idf` 数字模式 / 按键全速跑车常用）**
+
+用数字高低电平即可控制转向与启停，适合网页按键、全速跑车：
+
+与本仓库 `esp32-s3-ai-dev-board-test-idf` 中 `motor_driver.cpp` 一致的逻辑（业务层「正转 = 车体前进」；个别轮可在固件内做 `invert` 校正）：
+
+| IN1 | IN2 | 电机效果 |
+|-----|-----|----------|
+| HIGH | LOW | 正转（全速） |
+| LOW | HIGH | 反转（全速） |
+| LOW | LOW | 停止（本固件停车方式） |
+| HIGH | HIGH | 停止 / 刹车（不同批次表现可能略有差异，本固件不用） |
+
+网页（`test-idf`）：**点正转 / 反转 → 对应轮全速；点停止 → 双低停车**。
+
+**2. PWM 调速（`test-idf` 已提供；二次开发也可用）**
+
+保持 **一个引脚为低电平**，对 **另一个引脚输出 PWM**，用占空比控速；换向时把 PWM 换到另一脚，原脚拉低。
+
+本板 `test-idf` 的约定（LEDC 20 kHz，10-bit；与数字模式按钮分开，勿混用）：
+
+| 方向 | 固定为低 | 输出 PWM | 说明 |
+|------|----------|----------|------|
+| 正转 | IN2 = LOW | IN1 = PWM | 占空比越大越快 |
+| 反转 | IN1 = LOW | IN2 = PWM | 占空比越大越快 |
+| 停止 | IN1 = LOW | IN2 = LOW | 两端拉低 |
+
+通用写法示意（Arduino 风格；ESP-IDF 下请用 LEDC / `ledc_set_duty`，逻辑相同）：
+
+```cpp
+// 正转调速：IN2 拉低，IN1 输出 PWM
+digitalWrite(IN2, LOW);
+analogWrite(IN1, speed);   // 0~255，越大越快
+
+// 反转调速：IN1 拉低，IN2 输出 PWM
+digitalWrite(IN1, LOW);
+analogWrite(IN2, speed);
+
+// 停车
+digitalWrite(IN1, LOW);
+digitalWrite(IN2, LOW);
+```
+
+说明：
+
+- 四路可独立全速或各自 PWM；`test-idf` 网页上数字与 PWM 分两组操作。  
+- 若实物转向相反：对调该电机两根线，或改对应轮 `invert`。  
+- 上表「正转 / 反转」指驱动逻辑；与线序、轮安装方向有关。
+
+### 七路扩展 IO（舵机 / 传感器 / 显示）
+
+七路扩展口可接 **舵机**，也可改接其它外设（需按模块协议自行改固件；`test-idf` 默认按舵机驱动）：
 
 | 通道 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |------|---|---|---|---|---|---|---|
 | GPIO | 4 | 5 | 6 | 7 | 15 | 16 | 38 |
 
-默认作舵机（MCPWM 50 Hz，500–2500 µs ↔ 0–180°）；同一组脚也可按你的原理图改接传感器。
+典型用途（举例，不限）：
+
+| 类型 | 说明 |
+|------|------|
+| 舵机 | `test-idf` 默认：MCPWM 50 Hz，500–2500 µs ↔ 0–180°，上电 90°；适合机械臂 / 云台 |
+| 显示 | LCD、OLED 等（I2C / SPI 等，按模块接线与驱动改固件） |
+| 传感器 | 温湿度、距离、姿态等；GPIO / I2C / 单总线等视模块而定 |
+| 其它模块 | 继电器、按键、LED 等通用 IO 扩展 |
+
+要点：
+
+1. **信号电平为 ESP32-S3 3.3V 逻辑**；5V 针只给外设供电，不要把 5V 接到 IO 信号脚。  
+2. 扩展口 **5V 依赖外接 6–15V 动力电**；只插 USB 时 5V 无效，舵机 / 多数 5V 模块不会工作（见「供电与接线」）。  
+3. 同一组脚不要同时当舵机与其它外设混用；改接后需同步改固件，勿再按舵机网页 Tab 硬控。
 
 ### 音频
 
@@ -184,25 +393,35 @@ idf.py -p /dev/ttyUSB0 flash monitor
 | SPK DOUT / BCLK / LRCK | 9 / 10 / 11 |
 | NS4168 CTRL | 12（拉高 ≈ 右声道） |
 
-麦克风在 **xiaozhi** 例程中使用；扬声器在 **omni-wheel**（喊话）与 **xiaozhi**（TTS）中使用。
+麦克风与扬声器在 **xiaozhi** 例程中使用。板载 **扬声器** 外接端子为 **MX1.25**。
 
 ### USB 摄像头（OTG Host）
 
 | 信号 | GPIO |
 |------|------|
-| DM | 19 |
-| DP | 20 |
+| D− (DM) | 19 |
+| D+ (DP) | 20 |
 
-需 Full-Speed 兼容的 UVC MJPEG 摄像头。启用 Host 后控制台改走 UART。常见线序（1.25-5P）：`5V · DM · DP · GND · GND`。
+板载摄像头端子为 **MX1.25**，线序（从供电侧起）：
+
+```text
+5V · D− · D+ · GND
+```
+
+需 Full-Speed 兼容的 UVC MJPEG 摄像头。启用 Host 后控制台改走 UART。  
+烧录 **小智** 固件并接好摄像头后，可问她「**你看到了什么**」，即可体验看图问答。
 
 ---
 
 ## 环境与依赖
 
+源码编译前请先安装 **ESP-IDF v6.1**，官方安装教程：
+
+[ESP-IDF 编程指南 · 快速入门（release-v6.1）](https://docs.espressif.com/projects/esp-idf/zh_CN/release-v6.1/esp32/get-started/index.html)
+
 | 示例 | 推荐 ESP-IDF | 备注 |
 |------|--------------|------|
 | test-idf | **v6.1**（≥ 5.0 可试） | Component：`espressif/usb_host_uvc` |
-| omni-wheel-idf | 与 test 相近即可 | STA Wi-Fi，内嵌控制页 |
 | xiaozhi-esp32-idf | **≥ 6.0.1，推荐 6.1** | 不支持 IDF 5.x；用 `scripts/build.py` 选板 |
 
 公共约定：
@@ -213,10 +432,90 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 ---
 
+## 完整联调检查清单
+
+按顺序排查：
+
+1. **供电与接线**  
+   - 板型 N16R8；烧录 / 日志走 UART；摄像头走 OTG。  
+   - 已外接 **6–15V** 锂电池（推荐 **2 节串联**，最多 3 节），极性正确。  
+   - USB **只烧录**，不给电机 / 舵机 / 5V；注意短路与堵转。
+
+2. **先跑 test-idf**  
+   - 能搜到 `ESP32-S3-AI-Board-XXXXXX`，浏览器能开 `http://192.168.4.1/`。  
+   - 电机正反转、舵机摆角、摄像头预览均正常。
+
+3. **xiaozhi**  
+   - IDF ≥ 6.0.1；配网成功；唤醒与 TTS 正常。  
+   - 上电前已插好 UVC 摄像头；可问「你看到了什么」。
+
+4. **方向反了**  
+   - 对调电机线，或改固件中对应轮 `invert` / 映射。
+
+---
+
+## 目录速查
+
+```text
+esp32-s3-ai-dev-board/
+├── README.md                                          ← 本文件（总览与使用引导）
+├── README.pdf                                         ← 本说明的 PDF 版本（便于打印 / 离线阅读）
+├── esp32-s3-ai-dev-board-test-idf/                    ← 综合硬件自检
+│   ├── README.md
+│   ├── esp32-s3-ai-dev-board-test-idf.bin             ← 预编译合并固件
+│   └── main/                                          ← 电机 / 扩展 IO / 摄像头 / SoftAP 网页
+└── esp32-s3-ai-dev-board-xiaozhi-esp32-idf/           ← 小智 AI 语音助手
+    ├── README_zh.md
+    ├── esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin    ← 预编译合并固件
+    ├── scripts/build.py
+    └── main/boards/esp32-s3-ai-dev-board/             ← 本板引脚与摄像头适配
+```
+
+---
+
+## 常见问题
+
+**Q：烧录成功但串口没日志 / 乱码？**  
+A：涉及摄像头的固件已关闭 USB-JTAG。请改用 **UART** 口，波特率按工程设置（常见 115200）。
+
+**Q：手机连上热点后提示没有网络？**  
+A：正常。SoftAP 一般不上网。选择「仍要连接 / 保持连接」，再打开 `http://192.168.4.1/`。
+
+**Q：摄像头 Tab 没画面？**  
+A：确认是 Full-Speed UVC **MJPEG** 摄像头；端子为 **MX1.25**，线序 **`5V · D− · D+ · GND`**；建议上电前插好，再刷新页面。
+
+**Q：电机 / 舵机不动？**  
+A：最常见是 **只插了 USB**。请外接 **6–15V** 锂电池后再测；详见「供电与接线」。电机方向反了就对调两根线。
+
+**Q：七路扩展口除了舵机还能接什么？**  
+A：可接 LCD / OLED、温湿度等传感器与其它模块；信号 3.3V，5V 需外接动力电。`test-idf` 默认只测舵机，其它外设需自行改固件。
+
+**Q：高低电平与 PWM 能同时用吗？**  
+A：不建议混用。`test-idf` 网页已分成两组按钮；PWM 时一脚拉低、另一脚出占空比，见上文真值表。
+
+**Q：烧录一直 Connecting / Timed out？**  
+A：降波特率、核对 UART 串口、改用 USB 2.0、换数据线，见上文「无法烧录完整排查」。
+
+**Q：xiaozhi 用 IDF 5.x 能编吗？**  
+A：不能。需要 **ESP-IDF ≥ 6.0.1**，推荐 **v6.1**，并用 `scripts/build.py esp32-s3-ai-dev-board`。
+
+**Q：GPIO1 / GPIO2 作电机脚会不会影响启动？**  
+A：它们与 strapping 相关。请保证上电电平符合启动要求；若偶发启动异常，优先检查上电时这两脚的外部电路状态。
+
+**Q：只想改小智板级引脚去哪改？**  
+A：`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/`。不要直接改其它板型目录来「将就」本板。
+
+---
+
 ## 学习路径建议
 
 1. **`test-idf`**：确认电机正反转、舵机摆角、摄像头预览都正常。  
-2. **`omni-wheel-idf`**：接三轮全向底盘，体验网页遥控与远程喊话。  
-3. **`xiaozhi-esp32-idf`**：配网后体验语音唤醒、对话，以及「看一看」拍照问答；再按需把电机/舵机接到 MCP 工具链，做成可对话的机器人。
+2. **`xiaozhi-esp32-idf`**：配网后体验语音唤醒与对话；接上摄像头后问「你看到了什么」做看图问答；再按需把电机/舵机接到 MCP 工具链。
 
 各子目录 README 含更细的模块划分、HTTP API 与排错说明，开发时以对应目录文档为准。
+
+---
+
+## 许可证与用途
+
+本仓库面向教学、产品演示与二次开发。使用电机与大电流供电时请注意：**外接电压 6–15V**、**推荐 2 节锂电池串联（最多 3 节）**、**正负极不得接反**，并注意短路与过流安全；USB 仅作烧录口。涉及摄像头与语音云端能力时，请遵守当地隐私与平台服务条款。

@@ -7,6 +7,7 @@
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "nvs_flash.h"
+#include <cstdio>
 #include <cstring>
 
 namespace {
@@ -22,7 +23,8 @@ void wifiEventHandler(void * /*arg*/, esp_event_base_t event_base, int32_t event
         auto *evt = static_cast<wifi_event_ap_staconnected_t *>(event_data);
         ESP_LOGI(TAG, "STA joined " MACSTR, MAC2STR(evt->mac));
     } else if (event_id == WIFI_EVENT_AP_START) {
-        ESP_LOGI(TAG, "AP up SSID=\"%s\" (open) → http://192.168.4.1/", board::kApSsid);
+        ESP_LOGI(TAG, "AP up SSID=\"%s\" (open) → http://192.168.4.1/",
+                 WifiAp::instance().ssid());
     }
 }
 } // namespace
@@ -54,9 +56,14 @@ esp_err_t WifiAp::start()
     ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
                                                         &wifiEventHandler, nullptr, nullptr));
 
+    uint8_t mac[6] = {};
+    ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP));
+    std::snprintf(ssid_, sizeof(ssid_), "%s-%02X%02X%02X", board::kApSsidPrefix, mac[3], mac[4],
+                  mac[5]);
+
     wifi_config_t ap = {};
-    std::strncpy(reinterpret_cast<char *>(ap.ap.ssid), board::kApSsid, sizeof(ap.ap.ssid));
-    ap.ap.ssid_len = static_cast<uint8_t>(std::strlen(board::kApSsid));
+    std::strncpy(reinterpret_cast<char *>(ap.ap.ssid), ssid_, sizeof(ap.ap.ssid));
+    ap.ap.ssid_len = static_cast<uint8_t>(std::strlen(ssid_));
     ap.ap.password[0] = '\0';
     ap.ap.channel = board::kApChannel;
     ap.ap.max_connection = board::kApMaxConn;
@@ -68,5 +75,6 @@ esp_err_t WifiAp::start()
     ESP_ERROR_CHECK(esp_wifi_start());
 
     started_ = true;
+    ESP_LOGI(TAG, "SoftAP SSID=%s  MAC=" MACSTR, ssid_, MAC2STR(mac));
     return ESP_OK;
 }

@@ -20,9 +20,16 @@ No onboard LED or boot button.
 
 ## USB Camera
 
+- Board connector: **MX1.25**, wire order `5V · D− · D+ · GND` (GPIO19 = D− / DM, GPIO20 = D+ / DP)
+- Speaker external connector is also **MX1.25**
 - Full-Speed UVC MJPEG cameras (same stack as `esp32-s3-ai-dev-board-test-idf`)
 - Console uses UART; USB-Serial-JTAG is disabled so GPIO19/20 can be OTG Host
-- Camera can be hot-plugged; insert before asking the AI to look
+- Insert the camera before power-on; then ask the AI what it sees
+
+## Power
+
+- USB is for flash/debug only; it does **not** power motors, servos, or the 5V expansion rail.
+- To drive motors/servos, connect an external **6–15V** Li-ion pack: **2 cells in series** recommended, **3 cells max**. Do not reverse polarity.
 
 ## Build
 

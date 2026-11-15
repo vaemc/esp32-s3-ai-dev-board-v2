@@ -3,6 +3,7 @@
 #include "servo_driver.hpp"
 #include "usb_camera.hpp"
 #include "web_ui.hpp"
+#include "wifi_ap.hpp"
 
 #include "cJSON.h"
 #include "esp_http_server.h"
@@ -87,6 +88,7 @@ esp_err_t indexHandler(httpd_req_t *req)
 esp_err_t statusHandler(httpd_req_t *req)
 {
     cJSON *root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "ssid", WifiAp::instance().ssid());
     cJSON_AddBoolToObject(root, "camera_connected", UsbCamera::instance().connected());
 
     cJSON *motors = cJSON_AddArrayToObject(root, "motors");

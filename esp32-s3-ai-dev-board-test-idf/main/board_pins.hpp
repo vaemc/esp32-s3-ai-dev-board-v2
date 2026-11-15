@@ -6,8 +6,8 @@
 // Hardware map — esp32-s3-ai-dev-board comprehensive demo
 namespace board {
 
-// SoftAP
-inline constexpr const char *kApSsid = "ESP32-S3-AI-Board";
+// SoftAP — final SSID = prefix + "-" + MAC 后 3 字节十六进制，如 ESP32-S3-AI-Board-A1B2C3
+inline constexpr const char *kApSsidPrefix = "ESP32-S3-AI-Board";
 inline constexpr uint8_t kApChannel = 1;
 inline constexpr uint8_t kApMaxConn = 4;
 

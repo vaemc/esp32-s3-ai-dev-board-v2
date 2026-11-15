@@ -24,7 +24,7 @@ extern "C" void app_main(void)
     ESP_ERROR_CHECK(UsbCamera::instance().start());
 
     ESP_LOGI(TAG, "就绪");
-    ESP_LOGI(TAG, "  1) 连接 Wi-Fi: ESP32-S3-AI-Board（无密码）");
+    ESP_LOGI(TAG, "  1) 连接 Wi-Fi: %s（无密码）", WifiAp::instance().ssid());
     ESP_LOGI(TAG, "  2) 打开浏览器: http://192.168.4.1/");
     ESP_LOGI(TAG, "  3) 三个 Tab: 电机 / 舵机 / 摄像头");
 
