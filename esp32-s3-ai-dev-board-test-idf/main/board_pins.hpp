@@ -33,4 +33,18 @@ inline constexpr size_t kServoCount = sizeof(kServoPins) / sizeof(kServoPins[0])
 inline constexpr gpio_num_t kUsbDm = GPIO_NUM_19;
 inline constexpr gpio_num_t kUsbDp = GPIO_NUM_20;
 
+// BOOT0 键（IO0，板载上拉，按下为低）
+inline constexpr gpio_num_t kBoot0 = GPIO_NUM_0;
+
+// 麦克风 / 扬声器（与 xiaozhi 板级一致：simplex I2S）
+inline constexpr gpio_num_t kMicDin = GPIO_NUM_18;   // MIC_I2S_SD
+inline constexpr gpio_num_t kMicSck = GPIO_NUM_8;    // MIC_I2S_SCK
+inline constexpr gpio_num_t kMicWs = GPIO_NUM_3;     // MIC_I2S_WS
+inline constexpr gpio_num_t kSpkDout = GPIO_NUM_9;   // SPK_I2S_DOUT
+inline constexpr gpio_num_t kSpkBclk = GPIO_NUM_10;  // SPK_I2S_BCLK
+inline constexpr gpio_num_t kSpkLrck = GPIO_NUM_11;  // SPK_I2S_LRC
+inline constexpr gpio_num_t kSpkCtrl = GPIO_NUM_12;  // NS4168 CTRL（拉高≈右声道）
+
+inline constexpr int kAudioSampleRate = 16000;
+
 } // namespace board

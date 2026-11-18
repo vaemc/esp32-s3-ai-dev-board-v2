@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "app_main.cpp"
+        "audio_loopback.cpp"
         "motor_driver.cpp"
         "servo_driver.cpp"
         "wifi_ap.cpp"
@@ -17,6 +18,7 @@ idf_component_register(
         usb
         espressif__usb_host_uvc
         esp_driver_gpio
+        esp_driver_i2s
         esp_driver_ledc
         esp_driver_mcpwm
         esp_psram

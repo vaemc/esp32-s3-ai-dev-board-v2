@@ -6,7 +6,7 @@
 
 | 内容 | 路径 | 作用 |
 |------|------|------|
-| 综合硬件自检 | [`esp32-s3-ai-dev-board-test-idf`](esp32-s3-ai-dev-board-test-idf/) | SoftAP 网页调试台：电机 / 舵机 / USB 摄像头 |
+| 综合硬件自检 | [`esp32-s3-ai-dev-board-test-idf`](esp32-s3-ai-dev-board-test-idf/) | SoftAP 网页调试台：电机 / 舵机 / USB 摄像头；BOOT0 按住录音 / 松开播放 |
 | 小智 AI 语音助手 | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/) | 离线唤醒、大模型对话、看图问答 |
 | 预编译固件（test） | [`esp32-s3-ai-dev-board-test-idf/...test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin) | 合并包，可直接烧录做开箱自检 |
 | 预编译固件（xiaozhi） | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/...xiaozhi....bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin) | 合并包，可直接烧录体验语音助手 |
@@ -28,12 +28,12 @@ ESP32-S3 AI 开发板固件（二选一）
 | 能力 | 说明 |
 |------|------|
 | USB 摄像头 | USB OTG Host + UVC（MJPEG），GPIO19/20；端子 **MX1.25**，线序 `5V · D− · D+ · GND` |
-| 麦克风 | 独立 I2S 采集，可做语音唤醒与对话 |
-| 扬声器 | NS4168 I2S 功放，可播 TTS；外接端子 **MX1.25** |
+| 麦克风 | 独立 I2S 采集；`test-idf` 可录音回放，`xiaozhi` 可做语音唤醒与对话 |
+| 扬声器 | NS4168 I2S 功放；`test-idf` 可播放录音，`xiaozhi` 可播 TTS；外接端子 **MX1.25** |
 | 四路电机 | 双脚控制（高低电平或 PWM），适合小车 / 履带 |
 | 七路扩展 IO | 可接 **7 路舵机**，或改接 LCD / OLED、温湿度等传感器与模块 |
 
-> **建议：** 先烧 `test-idf` 确认电机 / 舵机 / 摄像头正常，再进入小智例程。  
+> **建议：** 先烧 `test-idf` 确认电机 / 舵机 / 摄像头 / 麦克风扬声器正常，再进入小智例程。  
 > **供电：** USB **只能烧录 / 调试**，**不给电机、舵机、板载 5V 外设供电**；要让电机 / 舵机转动，必须外接 **6–15V** 锂电池（见下文「供电与接线」）。
 
 ---
@@ -74,7 +74,8 @@ ESP32-S3 AI 开发板固件（二选一）
 3. **直接烧录** [`esp32-s3-ai-dev-board-test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin)（见下文「预编译固件」），无需先编译。  
 4. 手机/电脑连接开放热点 **`ESP32-S3-AI-Board-XXXXXX`**（无密码；`XXXXXX` 为 SoftAP MAC 后 3 字节）。  
 5. 浏览器打开 `http://192.168.4.1/`，用三个 Tab 测电机、舵机、摄像头。  
-6. **串口监控请走 UART**（摄像头占用 OTG 时不要用 USB-JTAG）。
+6. **按住 BOOT0（IO0）录音，松开播放**，确认麦克风 / 扬声器正常。  
+7. **串口监控请走 UART**（摄像头占用 OTG 时不要用 USB-JTAG）。
 
 ### 你想做 AI 语音助手 / 看图问答
 
@@ -163,7 +164,7 @@ esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
 
 | 示例 | 定位 | 适合谁 | 主要用到的外设 |
 |------|------|--------|----------------|
-| [test-idf](#1-综合硬件测试--esp32-s3-ai-dev-board-test-idf) | 开箱自检 / 外设调试台 | 刚拿到板子、对接硬件、排查接线 | 四路电机、七路扩展 IO、USB 摄像头 |
+| [test-idf](#1-综合硬件测试--esp32-s3-ai-dev-board-test-idf) | 开箱自检 / 外设调试台 | 刚拿到板子、对接硬件、排查接线 | 四路电机、七路扩展 IO、USB 摄像头、麦克风 / 扬声器（BOOT0） |
 | [xiaozhi-esp32-idf](#2-小智-ai-语音助手--esp32-s3-ai-dev-board-xiaozhi-esp32-idf) | 离线唤醒 + 大模型语音对话 | 做 AI 语音入口、看图问答、MCP 控物 | 麦克风、扬声器、USB 摄像头 |
 
 ---
@@ -172,21 +173,22 @@ esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
 
 ### 是做什么的
 
-把开发板当成「带网页的调试台」。板子开 SoftAP，手机/电脑连上后打开浏览器，用三个 Tab 分别测电机、舵机、USB 摄像头，无需改代码就能验证硬件是否工作。
+把开发板当成「带网页的调试台」。板子开 SoftAP，手机/电脑连上后打开浏览器，用三个 Tab 分别测电机、舵机、USB 摄像头；另外可用 **BOOT0（IO0）** 按住录音、松开播放，验证麦克风与扬声器，无需改代码就能验证硬件是否工作。
 
 能做什么：
 
 - **四路电机**：高低电平正反转，或 PWM 单独调速（两种模式分开，避免混用）
 - **七路扩展 IO**：固件默认按舵机测 0°–180°、一键回中；硬件上也可改接 LCD / OLED、温湿度等传感器（需自行改固件）
 - **USB UVC 摄像头**：插入 Full-Speed MJPEG 摄像头后实时预览
+- **麦克风 / 扬声器**：按住 **BOOT0（IO0，板载上拉）** 录音，松开播放（最长约 8s，16 kHz mono；I2S 与 xiaozhi 一致）
 
 更细的引脚、HTTP API、源码结构见 [`esp32-s3-ai-dev-board-test-idf/README.md`](esp32-s3-ai-dev-board-test-idf/README.md)。  
-电机与扩展脚见下文「硬件引脚速查」。
+电机、扩展脚与音频脚见下文「硬件引脚速查」。
 
 ### 适用人群
 
 - 第一次给这块板烧程序的人
-- 需要排查电机 / 舵机 / 摄像头接线的人
+- 需要排查电机 / 舵机 / 摄像头 / 麦克风扬声器接线的人
 - 做二次开发前想先确认硬件正常的人
 
 ### 环境准备
@@ -219,7 +221,8 @@ idf.py build flash monitor
 4. 浏览器打开 `http://192.168.4.1/`。  
 5. 「电机」Tab：按正转 / 反转 / 停止，再试 PWM。  
 6. 「舵机」Tab：拖动角度、一键回中。  
-7. 「摄像头」Tab：插入 UVC 摄像头后应有 MJPEG 预览。
+7. 「摄像头」Tab：插入 UVC 摄像头后应有 MJPEG 预览。  
+8. **按住 BOOT0（IO0）对着板子说话，松开后扬声器应回放刚录的声音**（最长约 8s）。
 
 ---
 
@@ -385,15 +388,18 @@ digitalWrite(IN2, LOW);
 2. 扩展口 **5V 依赖外接 6–15V 动力电**；只插 USB 时 5V 无效，舵机 / 多数 5V 模块不会工作（见「供电与接线」）。  
 3. 同一组脚不要同时当舵机与其它外设混用；改接后需同步改固件，勿再按舵机网页 Tab 硬控。
 
-### 音频
+### 音频 / BOOT0
 
 | 功能 | GPIO |
 |------|------|
+| BOOT0（录音键） | 0（板载上拉，按下为低） |
 | MIC SD / SCK / WS | 18 / 8 / 3 |
 | SPK DOUT / BCLK / LRCK | 9 / 10 / 11 |
 | NS4168 CTRL | 12（拉高 ≈ 右声道） |
 
-麦克风与扬声器在 **xiaozhi** 例程中使用。板载 **扬声器** 外接端子为 **MX1.25**。
+- **`test-idf`**：按住 BOOT0 录音，松开播放（`audio_loopback.*`，对齐 xiaozhi `NoAudioCodecSimplex`）。  
+- **`xiaozhi`**：同一组 I2S 引脚做唤醒与 TTS。  
+- 板载 **扬声器** 外接端子为 **MX1.25**。
 
 ### USB 摄像头（OTG Host）
 
@@ -443,7 +449,8 @@ digitalWrite(IN2, LOW);
 
 2. **先跑 test-idf**  
    - 能搜到 `ESP32-S3-AI-Board-XXXXXX`，浏览器能开 `http://192.168.4.1/`。  
-   - 电机正反转、舵机摆角、摄像头预览均正常。
+   - 电机正反转、舵机摆角、摄像头预览均正常。  
+   - 按住 BOOT0 录音、松开能听到回放。
 
 3. **xiaozhi**  
    - IDF ≥ 6.0.1；配网成功；唤醒与 TTS 正常。  
@@ -463,7 +470,7 @@ esp32-s3-ai-dev-board/
 ├── esp32-s3-ai-dev-board-test-idf/                    ← 综合硬件自检
 │   ├── README.md
 │   ├── esp32-s3-ai-dev-board-test-idf.bin             ← 预编译合并固件
-│   └── main/                                          ← 电机 / 扩展 IO / 摄像头 / SoftAP 网页
+│   └── main/                                          ← 电机 / 扩展 IO / 摄像头 / BOOT0 录音回放 / SoftAP 网页
 └── esp32-s3-ai-dev-board-xiaozhi-esp32-idf/           ← 小智 AI 语音助手
     ├── README_zh.md
     ├── esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin    ← 预编译合并固件
@@ -483,6 +490,9 @@ A：正常。SoftAP 一般不上网。选择「仍要连接 / 保持连接」，
 
 **Q：摄像头 Tab 没画面？**  
 A：确认是 Full-Speed UVC **MJPEG** 摄像头；端子为 **MX1.25**，线序 **`5V · D− · D+ · GND`**；建议上电前插好，再刷新页面。
+
+**Q：按住 BOOT0 没声音 / 录不到？**  
+A：确认烧的是带 `audio_loopback` 的 `test-idf`；BOOT0 为 **IO0**（按下为低）；扬声器端子 **MX1.25** 已接好；说话时对着板载麦克风，松开后才播放。最长约 8s。
 
 **Q：电机 / 舵机不动？**  
 A：最常见是 **只插了 USB**。请外接 **6–15V** 锂电池后再测；详见「供电与接线」。电机方向反了就对调两根线。
@@ -509,7 +519,7 @@ A：`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/`
 
 ## 学习路径建议
 
-1. **`test-idf`**：确认电机正反转、舵机摆角、摄像头预览都正常。  
+1. **`test-idf`**：确认电机正反转、舵机摆角、摄像头预览、BOOT0 录音回放都正常。  
 2. **`xiaozhi-esp32-idf`**：配网后体验语音唤醒与对话；接上摄像头后问「你看到了什么」做看图问答；再按需把电机/舵机接到 MCP 工具链。
 
 各子目录 README 含更细的模块划分、HTTP API 与排错说明，开发时以对应目录文档为准。

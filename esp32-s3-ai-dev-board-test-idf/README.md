@@ -1,6 +1,6 @@
 # ESP32-S3 AI Dev Board · 综合测试示例
 
-ESP-IDF **v6.1** C++ 工程：通过板载 SoftAP 打开网页，分三个 Tab 测试 **四路电机**、**七路舵机**、**USB UVC 摄像头预览**。
+ESP-IDF **v6.1** C++ 工程：通过板载 SoftAP 打开网页，分三个 Tab 测试 **四路电机**、**七路舵机**、**USB UVC 摄像头预览**；另支持 **BOOT0 按住录音 / 松开播放**。
 
 ## 功能
 
@@ -9,6 +9,10 @@ ESP-IDF **v6.1** C++ 工程：通过板载 SoftAP 打开网页，分三个 Tab �
 | 电机 | A/B/C/D：**高低电平**正反转，或 **PWM** 单独调速（两模式分开） |
 | 舵机 | 7 路独立角度 0°–180°，一键回中 |
 | 摄像头 | USB UVC MJPEG 实时预览（参考 `esp32-s3-usb-camera-stream`） |
+
+| 按键 | 能力 |
+|------|------|
+| BOOT0 (IO0) | 按住录音，松开播放（最长约 8s，16 kHz mono；I2S 与 xiaozhi 一致） |
 
 ## 快速开始
 
@@ -88,12 +92,24 @@ idf.py -p /dev/ttyUSB0 flash monitor
 板载端子为 **MX1.25**，线序：`5V · D− · D+ · GND`。  
 需 Full-Speed 兼容的 UVC（MJPEG）摄像头；帧缓冲优先放 PSRAM。
 
+### 麦克风 / 扬声器 / BOOT0
+
+| 信号 | GPIO |
+|------|------|
+| BOOT0 | 0（板载上拉，按下为低） |
+| MIC SD / SCK / WS | 18 / 8 / 3 |
+| SPK DOUT / BCLK / LRCK | 9 / 10 / 11 |
+| NS4168 CTRL | 12（拉高 ≈ 右声道） |
+
+录音回放实现见 `audio_loopback.*`（对齐 xiaozhi `NoAudioCodecSimplex`）。
+
 ## 模块结构
 
 ```
 main/
   app_main.cpp       启动入口
   board_pins.hpp     引脚与 SoftAP 配置（唯一硬件真相）
+  audio_loopback.*   BOOT0 按住录音 / 松开播放
   motor_driver.*     四路电机 LEDC
   servo_driver.*     七路舵机 MCPWM
   usb_camera.*       USB Host + UVC 拉流
