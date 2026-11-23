@@ -7,19 +7,21 @@
 | 内容 | 路径 | 作用 |
 |------|------|------|
 | 综合硬件自检 | [`esp32-s3-ai-dev-board-test-idf`](esp32-s3-ai-dev-board-test-idf/) | SoftAP 网页调试台：电机 / 舵机 / USB 摄像头；BOOT0 按住录音 / 松开播放 |
+| 麦克纳姆轮遥控 | [`esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/) | SoftAP 网页：十方向麦克纳姆运动、GPIO38 舵机、USB 摄像头预览 |
 | 小智 AI 语音助手 | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/) | 离线唤醒、大模型对话、看图问答 |
 | 预编译固件（test） | [`esp32-s3-ai-dev-board-test-idf/...test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin) | 合并包，可直接烧录做开箱自检 |
+| 预编译固件（mecanum） | [`...mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin) | 合并包，可直接烧录遥控小车 |
 | 预编译固件（xiaozhi） | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/...xiaozhi....bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin) | 合并包，可直接烧录体验语音助手 |
 
-板子能力与二者关系可以理解为：
+板子能力与各例程关系可以理解为：
 
 ```text
 手机 / 电脑（浏览器或小智配网）
         │  Wi-Fi（SoftAP 或 STA）
         ▼
-ESP32-S3 AI 开发板固件（二选一）
+ESP32-S3 AI 开发板固件（三选一）
         │
-        ├── 四路电机（L9110S 一类双脚驱动）
+        ├── 四路电机（L9110S 一类双脚驱动 / 麦克纳姆运动学）
         ├── 七路扩展 IO（舵机 / 传感器 / 显示）
         ├── 麦克风 + NS4168 扬声器
         └── USB OTG 摄像头（GPIO19/20）
@@ -30,10 +32,10 @@ ESP32-S3 AI 开发板固件（二选一）
 | USB 摄像头 | USB OTG Host + UVC（MJPEG），GPIO19/20；端子 **MX1.25**，线序 `5V · D− · D+ · GND` |
 | 麦克风 | 独立 I2S 采集；`test-idf` 可录音回放，`xiaozhi` 可做语音唤醒与对话 |
 | 扬声器 | NS4168 I2S 功放；`test-idf` 可播放录音，`xiaozhi` 可播 TTS；外接端子 **MX1.25** |
-| 四路电机 | 双脚控制（高低电平或 PWM），适合小车 / 履带 |
-| 七路扩展 IO | 可接 **7 路舵机**，或改接 LCD / OLED、温湿度等传感器与模块 |
+| 四路电机 | 双脚控制（高低电平或 PWM）；`mecanum-robot` 提供十方向麦克纳姆遥控 |
+| 七路扩展 IO | 可接 **7 路舵机**，或改接 LCD / OLED、温湿度等传感器与模块；`mecanum-robot` 默认用 **GPIO38** |
 
-> **建议：** 先烧 `test-idf` 确认电机 / 舵机 / 摄像头 / 麦克风扬声器正常，再进入小智例程。  
+> **建议：** 先烧 `test-idf` 确认电机 / 舵机 / 摄像头 / 麦克风扬声器正常；要跑车用 `mecanum-robot`；要语音对话用小智例程。  
 > **供电：** USB **只能烧录 / 调试**，**不给电机、舵机、板载 5V 外设供电**；要让电机 / 舵机转动，必须外接 **6–15V** 锂电池（见下文「供电与接线」）。
 
 ---
@@ -77,6 +79,14 @@ ESP32-S3 AI 开发板固件（二选一）
 6. **按住 BOOT0（IO0）录音，松开播放**，确认麦克风 / 扬声器正常。  
 7. **串口监控请走 UART**（摄像头占用 OTG 时不要用 USB-JTAG）。
 
+### 你想遥控麦克纳姆轮小车
+
+1. **外接 6–15V 锂电池**（推荐 2 节串联）；USB 只烧录。  
+2. 烧录 [`esp32-s3-ai-dev-board-mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin)，或进入该目录用 `get_idf_v6.1` + `idf.py build flash`。  
+3. 连接热点 **`Mecanum-Robot-XXXXXX`**，浏览器打开 `http://192.168.4.1/`。  
+4. 十方向遥控、拖动 GPIO38 舵机滑块；插入 USB 摄像头可看实时画面。  
+5. 细节见子目录 [`README.md`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/README.md)。
+
 ### 你想做 AI 语音助手 / 看图问答
 
 1. 烧录 [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin)，或按源码用 `scripts/build.py` 编译。  
@@ -89,7 +99,8 @@ ESP32-S3 AI 开发板固件（二选一）
 1. 按官方文档安装 ESP-IDF v6.1：  
    https://docs.espressif.com/projects/esp-idf/zh_CN/release-v6.1/esp32/get-started/index.html  
 2. 改硬件自检 / HTTP API → `esp32-s3-ai-dev-board-test-idf`  
-3. 改板级适配 / 语音能力 → `esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/`
+3. 改麦克纳姆遥控 / 协议 → `esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf`  
+4. 改板级适配 / 语音能力 → `esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/`
 
 ---
 
@@ -104,7 +115,7 @@ ESP32-S3 AI 开发板固件（二选一）
 
 要点：
 
-1. 涉及摄像头的固件（`test-idf`、`xiaozhi`）会关闭 USB-Serial-JTAG，把 GPIO19/20 留给 OTG Host。  
+1. 涉及摄像头的固件（`test-idf`、`mecanum-robot`、`xiaozhi`）会关闭 USB-Serial-JTAG，把 GPIO19/20 留给 OTG Host。  
 2. 芯片目标一律按 **`esp32s3`**；Flash / PSRAM 按 N16R8（16MB + 8MB Octal）理解。  
 3. **电机 / 舵机必须外接 6–15V 锂电池**（推荐 2 节串联，最多 3 节）；USB 不能代替动力电。  
 4. 堵转与短路电流很大，请用带保护电源，并注意极性。
@@ -131,6 +142,7 @@ ESP32-S3 AI 开发板固件（二选一）
 | 示例 | 固件文件 | 大小约 |
 |------|----------|--------|
 | 综合硬件测试 | [`esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin) | ~1.1 MB |
+| 麦克纳姆轮遥控 | [`esp32-s3-ai-dev-board-mecanum-robot/.../esp32-s3-ai-dev-board-mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin) | ~1.1 MB |
 | 小智 AI 语音助手 | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin) | ~8.6 MB |
 
 ### 命令行烧录（esptool）
@@ -141,6 +153,10 @@ ESP32-S3 AI 开发板固件（二选一）
 # 综合硬件测试
 esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
   esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin
+
+# 麦克纳姆轮遥控
+esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
+  esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin
 
 # 小智 AI
 esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
@@ -428,6 +444,7 @@ digitalWrite(IN2, LOW);
 | 示例 | 推荐 ESP-IDF | 备注 |
 |------|--------------|------|
 | test-idf | **v6.1**（≥ 5.0 可试） | Component：`espressif/usb_host_uvc` |
+| mecanum-robot-idf | **v6.1**（≥ 5.0 可试） | SoftAP 遥控 + WebSocket / HTTP；Component：`usb_host_uvc` |
 | xiaozhi-esp32-idf | **≥ 6.0.1，推荐 6.1** | 不支持 IDF 5.x；用 `scripts/build.py` 选板 |
 
 公共约定：
@@ -467,10 +484,16 @@ digitalWrite(IN2, LOW);
 esp32-s3-ai-dev-board/
 ├── README.md                                          ← 本文件（总览与使用引导）
 ├── README.pdf                                         ← 本说明的 PDF 版本（便于打印 / 离线阅读）
+├── scripts/gen_readme_pdf.py                          ← README → PDF
 ├── esp32-s3-ai-dev-board-test-idf/                    ← 综合硬件自检
 │   ├── README.md
 │   ├── esp32-s3-ai-dev-board-test-idf.bin             ← 预编译合并固件
 │   └── main/                                          ← 电机 / 扩展 IO / 摄像头 / BOOT0 录音回放 / SoftAP 网页
+├── esp32-s3-ai-dev-board-mecanum-robot/
+│   └── esp32-s3-ai-dev-board-mecanum-robot-idf/       ← 麦克纳姆轮遥控
+│       ├── README.md / README.pdf
+│       ├── esp32-s3-ai-dev-board-mecanum-robot-idf.bin
+│       └── main/                                      ← 运动学 / GPIO38 舵机 / 摄像头 / SoftAP 网页
 └── esp32-s3-ai-dev-board-xiaozhi-esp32-idf/           ← 小智 AI 语音助手
     ├── README_zh.md
     ├── esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin    ← 预编译合并固件
@@ -488,8 +511,11 @@ A：涉及摄像头的固件已关闭 USB-JTAG。请改用 **UART** 口，波特
 **Q：手机连上热点后提示没有网络？**  
 A：正常。SoftAP 一般不上网。选择「仍要连接 / 保持连接」，再打开 `http://192.168.4.1/`。
 
-**Q：摄像头 Tab 没画面？**  
-A：确认是 Full-Speed UVC **MJPEG** 摄像头；端子为 **MX1.25**，线序 **`5V · D− · D+ · GND`**；建议上电前插好，再刷新页面。
+**Q：摄像头 Tab / 遥控页没画面？**  
+A：确认是 Full-Speed UVC **MJPEG** 摄像头；端子为 **MX1.25**，线序 **`5V · D− · D+ · GND`**；建议上电前插好，再刷新页面。`mecanum-robot` 页面顶部即为 MJPEG 预览。
+
+**Q：麦克纳姆方向反了 / 斜走不对？**  
+A：对调对应电机两根线，或改 `board_pins.hpp` 里的 `kMotor*Invert`；运动学见 `mecanum_drive.cpp`。
 
 **Q：按住 BOOT0 没声音 / 录不到？**  
 A：确认烧的是带 `audio_loopback` 的 `test-idf`；BOOT0 为 **IO0**（按下为低）；扬声器端子 **MX1.25** 已接好；说话时对着板载麦克风，松开后才播放。最长约 8s。
@@ -520,7 +546,8 @@ A：`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/`
 ## 学习路径建议
 
 1. **`test-idf`**：确认电机正反转、舵机摆角、摄像头预览、BOOT0 录音回放都正常。  
-2. **`xiaozhi-esp32-idf`**：配网后体验语音唤醒与对话；接上摄像头后问「你看到了什么」做看图问答；再按需把电机/舵机接到 MCP 工具链。
+2. **`mecanum-robot-idf`**：接好麦克纳姆轮与 GPIO38 舵机，用网页十方向遥控，并预览 USB 摄像头。  
+3. **`xiaozhi-esp32-idf`**：配网后体验语音唤醒与对话；接上摄像头后问「你看到了什么」做看图问答；再按需把电机/舵机接到 MCP 工具链。
 
 各子目录 README 含更细的模块划分、HTTP API 与排错说明，开发时以对应目录文档为准。
 

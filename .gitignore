@@ -19,6 +19,7 @@ __pycache__/
 # Keep packaged flash images next to each example
 !esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin
 !esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin
+!esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin
 .vscode/
 .idea/
 .devcontainer/

@@ -1,0 +1,11 @@
+# ESP32-S3 AI Dev Board · Mecanum Robot
+
+本目录存放麦克纳姆轮遥控例程：
+
+| 内容 | 路径 |
+|------|------|
+| ESP-IDF 工程 | [`esp32-s3-ai-dev-board-mecanum-robot-idf/`](esp32-s3-ai-dev-board-mecanum-robot-idf/) |
+| 使用说明 | [`esp32-s3-ai-dev-board-mecanum-robot-idf/README.md`](esp32-s3-ai-dev-board-mecanum-robot-idf/README.md) |
+| 预编译固件 | [`esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin) |
+
+功能摘要：SoftAP 网页十方向遥控、GPIO38 舵机、USB UVC 实时预览。总览见仓库根目录 [`README.md`](../README.md)。
