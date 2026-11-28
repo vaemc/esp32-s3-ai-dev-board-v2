@@ -71,7 +71,7 @@ input,.footer code{-webkit-user-select:text;user-select:text;-webkit-touch-callo
   background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.12);color:#d7e6f2
 }
 .gimbal{display:flex;flex-direction:column;gap:14px}
-.gimbal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gimbal-head{display:flex;flex-direction:column;gap:10px}
 .gimbal-head .meta{font-size:.75rem;color:var(--muted)}
 .gimbal-btns{display:flex;gap:8px;flex-wrap:wrap}
 .chip{

@@ -84,7 +84,7 @@ ESP32-S3 AI 开发板固件（三选一）
 1. **外接 6–15V 锂电池**（推荐 2 节串联）；USB 只烧录。  
 2. 烧录 [`esp32-s3-ai-dev-board-mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin)，或进入该目录用 `get_idf_v6.1` + `idf.py build flash`。  
 3. 连接热点 **`Mecanum-Robot-XXXXXX`**，浏览器打开 `http://192.168.4.1/`。  
-4. 十方向遥控、拖动 GPIO38 舵机滑块；插入 USB 摄像头可看实时画面。  
+4. 十方向遥控；云台用 GPIO38 滑块或 **左 0° / 中 90° / 右 180°** 快捷角；插入 USB 摄像头可看实时画面。  
 5. 细节见子目录 [`README.md`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/README.md)。
 
 ### 你想做 AI 语音助手 / 看图问答
@@ -92,7 +92,7 @@ ESP32-S3 AI 开发板固件（三选一）
 1. 烧录 [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin)，或按源码用 `scripts/build.py` 编译。  
 2. 按小智流程配网、绑定；烧录与日志走 **UART**。  
 3. **若板子已接好 USB 摄像头**：唤醒小智后可直接问她「**你看到了什么**」，她会拍照并描述画面。  
-4. 体验唤醒、对话；若要通过 MCP 控电机 / 舵机，同样须先接好 **6–15V 外接锂电池**。
+4. 体验唤醒、对话。本板当前 MCP 已接 **音量** 与 **`self.camera.take_photo`**；电机 / 舵机 MCP 尚未接入（若自行扩展，须先接好 **6–15V 外接锂电池**）。
 
 ### 你想二次开发
 
@@ -176,12 +176,13 @@ esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
 
 ---
 
-## 两个示例怎么选
+## 三个示例怎么选
 
 | 示例 | 定位 | 适合谁 | 主要用到的外设 |
 |------|------|--------|----------------|
 | [test-idf](#1-综合硬件测试--esp32-s3-ai-dev-board-test-idf) | 开箱自检 / 外设调试台 | 刚拿到板子、对接硬件、排查接线 | 四路电机、七路扩展 IO、USB 摄像头、麦克风 / 扬声器（BOOT0） |
-| [xiaozhi-esp32-idf](#2-小智-ai-语音助手--esp32-s3-ai-dev-board-xiaozhi-esp32-idf) | 离线唤醒 + 大模型语音对话 | 做 AI 语音入口、看图问答、MCP 控物 | 麦克风、扬声器、USB 摄像头 |
+| [mecanum-robot-idf](#2-麦克纳姆轮遥控--esp32-s3-ai-dev-board-mecanum-robot-idf) | SoftAP 网页十方向遥控小车 | 接好麦克纳姆轮与云台，马上开跑 | 四路电机、GPIO38 舵机、USB 摄像头 |
+| [xiaozhi-esp32-idf](#3-小智-ai-语音助手--esp32-s3-ai-dev-board-xiaozhi-esp32-idf) | 离线唤醒 + 大模型语音对话 | 做 AI 语音入口、看图问答 | 麦克风、扬声器、USB 摄像头 |
 
 ---
 
@@ -242,7 +243,61 @@ idf.py build flash monitor
 
 ---
 
-## 2. 小智 AI 语音助手 · `esp32-s3-ai-dev-board-xiaozhi-esp32-idf`
+## 2. 麦克纳姆轮遥控 · `esp32-s3-ai-dev-board-mecanum-robot-idf`
+
+### 是做什么的
+
+把开发板变成 **SoftAP 遥控小车**。手机连上热点后打开网页，可做十方向麦克纳姆运动、GPIO38 摄像头云台，以及 USB UVC 实时预览。控制协议兼容 `GeneraCarControlApp` 的 `{dp,value}` JSON。
+
+能做什么：
+
+- **十方向遥控**：前进 / 后退 / 左右平移 / 四斜向 / 原地顺逆时针；约 400 ms 无指令自动停车  
+- **摄像头云台**：GPIO38 水平舵机；滑块 + **左 0° / 中 90° / 右 180°**  
+- **USB UVC 摄像头**：页面顶部 MJPEG 预览（异步推流，不阻塞遥控）
+
+更细的引脚、协议与源码结构见：
+
+- [`esp32-s3-ai-dev-board-mecanum-robot/README.md`](esp32-s3-ai-dev-board-mecanum-robot/README.md)
+- [`mecanum-robot-idf/README.md`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/README.md)
+
+### 适用人群
+
+- 已接好麦克纳姆轮与 GPIO38 舵机、想马上开跑的人
+- 需要兼容 App / 网页 `{dp,value}` 遥控协议的人
+
+### 环境准备
+
+| 项目 | 说明 |
+|------|------|
+| 芯片 | ESP32-S3，推荐 **N16R8** |
+| 工具链 | 直接烧预编译包 **或** ESP-IDF **v6.1** |
+| 组件 | `espressif/usb_host_uvc`、`espressif/cjson` |
+| 串口 | **UART** 烧录与监控 |
+| 供电 | 跑车 / 转舵机前须外接 **6–15V** 锂电池；USB 只烧录 |
+
+### 快速开始
+
+**方式 A · 直接烧预编译包**（无需编译）：见上文 [预编译固件](#预编译固件可直接烧录)。
+
+**方式 B · 源码编译：**
+
+```bash
+get_idf_v6.1
+cd esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf
+idf.py set-target esp32s3
+idf.py build flash monitor
+```
+
+### 烧录成功后怎么验证
+
+1. 已外接 **6–15V** 锂电池；仅 USB 时电机 / 舵机不会动。  
+2. 连接开放热点 **`Mecanum-Robot-XXXXXX`**，打开 `http://192.168.4.1/`。  
+3. 十方向遥控应能平移 / 斜移 / 原地转；松手后约 400 ms 内停车。  
+4. 云台滑块与三个快捷角按钮可转到对应角度；插入 UVC 摄像头应有顶部预览。
+
+---
+
+## 3. 小智 AI 语音助手 · `esp32-s3-ai-dev-board-xiaozhi-esp32-idf`
 
 ### 是做什么的
 
@@ -253,7 +308,7 @@ idf.py build flash monitor
 - 麦克风采集 + 扬声器播报（simplex I2S）
 - 离线语音唤醒、WebSocket / MQTT+UDP 云端对话
 - USB UVC 摄像头拍照，供 AI「看见」周围环境
-- 设备端 MCP：音量、GPIO、电机等扩展控制入口（可按需继续接本板电机/舵机）
+- 设备端 MCP：本板已接 **音量** 与 **`self.camera.take_photo`**；电机 / GPIO MCP **尚未**接到本板（可自行扩展）
 
 本仓库中的板级适配目录：
 
@@ -267,7 +322,7 @@ idf.py build flash monitor
 ### 适用人群
 
 - 做 AI 语音入口、看图问答的人
-- 想通过 MCP 把电机 / 舵机接到对话工具链的人
+- 需要在小智固件上继续扩展本板 MCP 工具的人
 
 ### 环境准备
 
@@ -302,7 +357,7 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 ---
 
-## 硬件引脚速查（两例共用）
+## 硬件引脚速查（三例共用）
 
 ### 电机布局与驱动方式（俯视，车头朝上）
 
@@ -443,8 +498,8 @@ digitalWrite(IN2, LOW);
 
 | 示例 | 推荐 ESP-IDF | 备注 |
 |------|--------------|------|
-| test-idf | **v6.1**（≥ 5.0 可试） | Component：`espressif/usb_host_uvc` |
-| mecanum-robot-idf | **v6.1**（≥ 5.0 可试） | SoftAP 遥控 + WebSocket / HTTP；Component：`usb_host_uvc` |
+| test-idf | **v6.1** | Component：`espressif/usb_host_uvc` |
+| mecanum-robot-idf | **v6.1** | SoftAP 遥控 + WebSocket / HTTP；Component：`usb_host_uvc` |
 | xiaozhi-esp32-idf | **≥ 6.0.1，推荐 6.1** | 不支持 IDF 5.x；用 `scripts/build.py` 选板 |
 
 公共约定：
@@ -469,11 +524,15 @@ digitalWrite(IN2, LOW);
    - 电机正反转、舵机摆角、摄像头预览均正常。  
    - 按住 BOOT0 录音、松开能听到回放。
 
-3. **xiaozhi**  
+3. **再跑 mecanum-robot**  
+   - 能搜到 `Mecanum-Robot-XXXXXX`；十方向遥控与失联停车正常。  
+   - GPIO38 云台滑块 / 左 0° · 中 90° · 右 180° 可用；摄像头顶部预览正常。
+
+4. **xiaozhi**  
    - IDF ≥ 6.0.1；配网成功；唤醒与 TTS 正常。  
    - 上电前已插好 UVC 摄像头；可问「你看到了什么」。
 
-4. **方向反了**  
+5. **方向反了**  
    - 对调电机线，或改固件中对应轮 `invert` / 映射。
 
 ---
@@ -486,16 +545,17 @@ esp32-s3-ai-dev-board/
 ├── README.pdf                                         ← 本说明的 PDF 版本（便于打印 / 离线阅读）
 ├── scripts/gen_readme_pdf.py                          ← README → PDF
 ├── esp32-s3-ai-dev-board-test-idf/                    ← 综合硬件自检
-│   ├── README.md
+│   ├── README.md / README.pdf
 │   ├── esp32-s3-ai-dev-board-test-idf.bin             ← 预编译合并固件
 │   └── main/                                          ← 电机 / 扩展 IO / 摄像头 / BOOT0 录音回放 / SoftAP 网页
 ├── esp32-s3-ai-dev-board-mecanum-robot/
+│   ├── README.md / README.pdf                         ← 本目录索引
 │   └── esp32-s3-ai-dev-board-mecanum-robot-idf/       ← 麦克纳姆轮遥控
 │       ├── README.md / README.pdf
 │       ├── esp32-s3-ai-dev-board-mecanum-robot-idf.bin
 │       └── main/                                      ← 运动学 / GPIO38 舵机 / 摄像头 / SoftAP 网页
 └── esp32-s3-ai-dev-board-xiaozhi-esp32-idf/           ← 小智 AI 语音助手
-    ├── README_zh.md
+    ├── README.md / README_zh.md                       ← 上游小智说明（无单独 PDF）
     ├── esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin    ← 预编译合并固件
     ├── scripts/build.py
     └── main/boards/esp32-s3-ai-dev-board/             ← 本板引脚与摄像头适配

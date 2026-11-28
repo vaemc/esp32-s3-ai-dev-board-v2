@@ -24,9 +24,17 @@ idf.py build
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
-1. 手机/电脑连接 Wi-Fi：`ESP32-S3-AI-Board-XXXXXX`（开放网络，无密码；`XXXXXX` 为 SoftAP MAC 后 3 字节，多板可区分）
-2. 浏览器打开：http://192.168.4.1/
-3. 插入 USB 摄像头后切换到「摄像头」Tab 预览
+不想编译时可直接烧根目录合并固件 `esp32-s3-ai-dev-board-test-idf.bin`（地址 `0x0`）：
+
+```bash
+esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
+  esp32-s3-ai-dev-board-test-idf.bin
+```
+
+1. 外接 **6–15V** 锂电池（推荐 2 节串联，最多 3 节）；USB **只烧录**。  
+2. 手机/电脑连接 Wi-Fi：`ESP32-S3-AI-Board-XXXXXX`（开放网络，无密码；`XXXXXX` 为 SoftAP MAC 后 3 字节，多板可区分）  
+3. 浏览器打开：http://192.168.4.1/  
+4. 插入 USB 摄像头后切换到「摄像头」Tab 预览；舵机 Tab 可用「全部转动 / 全部停止」；离开电机 Tab 会自动 `stop_all`
 
 > 控制台走 UART（USB-Serial-JTAG 已关闭，以便 GPIO19/20 作 USB OTG Host）。
 
@@ -49,9 +57,9 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 | 电机 | 位置 | 别名 | IN1 | IN2 |
 |------|------|------|-----|-----|
-| M1 | 左前 FL | A | GPIO13 | GPIO14 |
-| M2 | 右前 FR | B | GPIO21 | GPIO47 |
-| M3 | 左后 BL | C | GPIO48 | GPIO1 |
+| M1 | 左前 FL | A / Wheel0 | GPIO13 | GPIO14 |
+| M2 | 右前 FR | B / Wheel1 | GPIO21 | GPIO47 |
+| M3 | 左后 BL | C / Wheel2 | GPIO48 | GPIO1 |
 | M4 | 右后 BR | D / Wheel3 | GPIO2 | GPIO17 |
 
 两种模式分开（网页上也分两组按钮），由 L9110S 的 **IN1 / IN2** 控制：
@@ -110,7 +118,7 @@ main/
   app_main.cpp       启动入口
   board_pins.hpp     引脚与 SoftAP 配置（唯一硬件真相）
   audio_loopback.*   BOOT0 按住录音 / 松开播放
-  motor_driver.*     四路电机 LEDC
+  motor_driver.*     四路电机：高低电平 + LEDC PWM
   servo_driver.*     七路舵机 MCPWM
   usb_camera.*       USB Host + UVC 拉流
   wifi_ap.*          SoftAP
@@ -132,7 +140,7 @@ main/
 
 ## 依赖
 
-- ESP-IDF ≥ 5.0（本工程按 **6.1** 验证）
+- ESP-IDF **v6.1**（推荐；与仓库其它例程一致）
 - Component Manager：`espressif/usb_host_uvc`
 - 目标芯片：ESP32-S3 **N16R8**（16MB Flash + 8MB **Octal** PSRAM）
 

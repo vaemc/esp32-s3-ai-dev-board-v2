@@ -9,7 +9,7 @@ ESP-IDF **v6.1** C++ 工程：板载 SoftAP 打开网页，支持 **十方向麦
 | SoftAP | SSID：`Mecanum-Robot-XXXXXX`（开放网络；`XXXXXX` 为 SoftAP MAC 后 3 字节） |
 | 十方向遥控 | 前进 / 后退 / 左移 / 右移 / 四斜向 / 顺时针 / 逆时针（高低电平全速） |
 | 失联停车 | 方向指令超过约 400 ms 未刷新则自动停车 |
-| 摄像头云台 | **GPIO38** 水平舵机，滑块 / 快捷角 0°–180°，上电默认 90° |
+| 摄像头云台 | **GPIO38** 水平舵机；滑块 + 快捷角按钮 **左 0° / 中 90° / 右 180°**，上电默认 90° |
 | 摄像头 | USB UVC MJPEG 实时预览（`GET /stream`，异步推流，不阻塞遥控） |
 | 双通道协议 | HTTP `POST /api/command`（主）+ WebSocket `ws://IP/ws`（辅） |
 
@@ -45,12 +45,12 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 | 电机 | 位置 | IN1 | IN2 | 默认 invert |
 |------|------|-----|-----|-------------|
-| M1 | 左前 FL | GPIO13 | GPIO14 | false |
-| M2 | 右前 FR | GPIO21 | GPIO47 | true |
-| M3 | 左后 BL | GPIO48 | GPIO1 | false |
-| M4 | 右后 BR | GPIO2 | GPIO17 | true |
+| M1 | 左前 FL | GPIO13 | GPIO14 | true |
+| M2 | 右前 FR | GPIO21 | GPIO47 | false |
+| M3 | 左后 BL | GPIO48 | GPIO1 | true |
+| M4 | 右后 BR | GPIO2 | GPIO17 | false |
 
-驱动为 L9110S 高低电平：`IN1=HIGH IN2=LOW` 正转，`IN1=LOW IN2=HIGH` 反转，双低停车。业务层统一「正 = 车体前进」；右侧轮默认 `invert`，可在 `board_pins.hpp` 调整。
+驱动为 L9110S 高低电平：`IN1=HIGH IN2=LOW` 正转，`IN1=LOW IN2=HIGH` 反转，双低停车。业务层统一「正 = 车体前进」；**左侧轮**（FL / BL）默认 `invert`，可在 `board_pins.hpp` 调整。
 
 ### 摄像头云台（舵机）
 
@@ -58,7 +58,7 @@ idf.py -p /dev/ttyUSB0 flash monitor
 |------|------|
 | 云台水平舵机 | **38**（扩展口通道 7） |
 
-MCPWM 50 Hz，脉宽 500–2500 µs ↔ 0–180°。网页「摄像头云台」在运动控制上方。扩展口信号 3.3V；**5V 需外接动力电**。
+MCPWM 50 Hz，脉宽 500–2500 µs ↔ 0–180°。网页逻辑 **0°=左、180°=右**（固件 `kServoInvert=true` 会映射到硬件）；「摄像头云台」在运动控制上方，含滑块与 **左 0° / 中 90° / 右 180°** 三键。扩展口信号 3.3V；**5V 需外接动力电**。
 
 ### USB 摄像头
 
@@ -120,6 +120,6 @@ main/
 
 ## 依赖
 
-- ESP-IDF **v6.1**（≥ 5.0 可试）
+- ESP-IDF **v6.1**（推荐；与仓库其它例程一致）
 - Component Manager：`espressif/usb_host_uvc`、`espressif/cjson`
 - 目标芯片：ESP32-S3 **N16R8**（16MB Flash + 8MB Octal PSRAM）
