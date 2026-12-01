@@ -25,6 +25,8 @@ constexpr int kVolumePct = 80;
 i2s_chan_handle_t s_tx = nullptr;
 i2s_chan_handle_t s_rx = nullptr;
 int16_t *s_pcm = nullptr;
+// 立体声一帧 2.5KB，不能放在 audio_loop 的 4KB 栈上
+int32_t s_tx_raw[kFrameSamples * 2];
 
 bool boot0_pressed()
 {
@@ -191,14 +193,13 @@ int read_pcm(int16_t *dst, int samples)
 // 立体声写出：L=0，R=PCM（CTRL 选右声道）
 void write_pcm(const int16_t *src, int samples)
 {
-    int32_t raw[kFrameSamples * 2];
     for (int i = 0; i < samples; ++i) {
-        const int32_t v = scale_sample(src[i]);
-        raw[2 * i] = 0;
-        raw[2 * i + 1] = v;
+        const int32_t v = src ? scale_sample(src[i]) : 0;
+        s_tx_raw[2 * i] = 0;
+        s_tx_raw[2 * i + 1] = v;
     }
     size_t written = 0;
-    i2s_channel_write(s_tx, raw, static_cast<size_t>(samples) * 2 * sizeof(int32_t), &written,
+    i2s_channel_write(s_tx, s_tx_raw, static_cast<size_t>(samples) * 2 * sizeof(int32_t), &written,
                       portMAX_DELAY);
 }
 
@@ -227,9 +228,8 @@ int record_while_pressed()
 
 void write_silence(int frames)
 {
-    int16_t zeros[kFrameSamples] = {};
     for (int i = 0; i < frames; ++i) {
-        write_pcm(zeros, kFrameSamples);
+        write_pcm(nullptr, kFrameSamples);
     }
 }
 
