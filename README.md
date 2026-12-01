@@ -466,7 +466,9 @@ digitalWrite(IN2, LOW);
 | BOOT0（录音键） | 0（板载上拉，按下为低） |
 | MIC SD / SCK / WS | 18 / 8 / 3 |
 | SPK DOUT / BCLK / LRCK | 9 / 10 / 11 |
-| NS4168 CTRL | 12（拉高 ≈ 右声道） |
+| NS4168 CTRL | 12（播放时拉高 ≈ 右声道；不播放时必须为低） |
+
+**重点：** 功放不使用（没有在播放声音）时，CTRL 必须为低电平，NS4168 关断；只有播放声音时才把 GPIO12 拉高（约 3.3V，右声道）。该脚有 10k 上拉到 3.3V，悬空会被拉高，空闲时要输出低电平，不能只改成输入。
 
 - **`test-idf`**：按住 BOOT0 录音，松开播放（`audio_loopback.*`，对齐 xiaozhi `NoAudioCodecSimplex`）。  
 - **`xiaozhi`**：同一组 I2S 引脚做唤醒与 TTS。  

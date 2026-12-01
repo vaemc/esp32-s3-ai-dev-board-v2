@@ -31,8 +31,16 @@ bool boot0_pressed()
     return gpio_get_level(board::kBoot0) == 0;
 }
 
+void set_spk_amp(bool on)
+{
+    // 低 = 关断；高 ≈ 3.3V = 右声道。脚上有 10k 上拉，必须输出低，不能悬空。
+    gpio_set_level(board::kSpkCtrl, on ? 1 : 0);
+}
+
 esp_err_t init_spk_amp()
 {
+    // 先写输出锁存再使能，避免切成输出时先被上拉拉高。
+    set_spk_amp(false);
     gpio_config_t cfg = {
         .pin_bit_mask = 1ULL << board::kSpkCtrl,
         .mode = GPIO_MODE_OUTPUT,
@@ -41,7 +49,7 @@ esp_err_t init_spk_amp()
         .intr_type = GPIO_INTR_DISABLE,
     };
     ESP_RETURN_ON_ERROR(gpio_config(&cfg), TAG, "spk ctrl");
-    gpio_set_level(board::kSpkCtrl, 1); // NS4168：3.3V ≈ 右声道
+    set_spk_amp(false);
     return ESP_OK;
 }
 
@@ -217,16 +225,30 @@ int record_while_pressed()
     return total;
 }
 
+void write_silence(int frames)
+{
+    int16_t zeros[kFrameSamples] = {};
+    for (int i = 0; i < frames; ++i) {
+        write_pcm(zeros, kFrameSamples);
+    }
+}
+
 void play_pcm(int samples)
 {
     if (samples <= 0) {
         return;
     }
+    // 先跑静音时钟再开功放。播完再送一段静音，把 DMA（6×240 样点）里的尾音放完，然后关断。
     ESP_ERROR_CHECK(i2s_channel_enable(s_tx));
+    write_silence(1);
+    set_spk_amp(true);
+    vTaskDelay(pdMS_TO_TICKS(20));
     for (int off = 0; off < samples; off += kFrameSamples) {
         int n = std::min(kFrameSamples, samples - off);
         write_pcm(s_pcm + off, n);
     }
+    write_silence(5);
+    set_spk_amp(false);
     ESP_ERROR_CHECK(i2s_channel_disable(s_tx));
 }
 

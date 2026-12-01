@@ -43,7 +43,7 @@ inline constexpr gpio_num_t kMicWs = GPIO_NUM_3;     // MIC_I2S_WS
 inline constexpr gpio_num_t kSpkDout = GPIO_NUM_9;   // SPK_I2S_DOUT
 inline constexpr gpio_num_t kSpkBclk = GPIO_NUM_10;  // SPK_I2S_BCLK
 inline constexpr gpio_num_t kSpkLrck = GPIO_NUM_11;  // SPK_I2S_LRC
-inline constexpr gpio_num_t kSpkCtrl = GPIO_NUM_12;  // NS4168 CTRL（拉高≈右声道）
+inline constexpr gpio_num_t kSpkCtrl = GPIO_NUM_12;  // NS4168 CTRL：播放拉高（右声道），空闲输出低（关断）
 
 inline constexpr int kAudioSampleRate = 16000;
 
