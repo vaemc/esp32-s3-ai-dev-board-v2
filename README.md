@@ -13,6 +13,7 @@
 | 预编译固件（test） | [`esp32-s3-ai-dev-board-test-idf/...test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin) | 合并包，可直接烧录做开箱自检 |
 | 预编译固件（mecanum） | [`...mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin) | 合并包，可直接烧录遥控小车 |
 | 预编译固件（xiaozhi） | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/...xiaozhi....bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin) | 合并包，可直接烧录体验语音助手 |
+| 预编译固件（xiaozhi-st7789） | [`esp32-s3-ai-dev-board-xiaozhi-st7789-idf/...st7789-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin) | 合并包，带屏语音控电机 / 舵机 |
 
 板子能力与各例程关系可以理解为：
 
@@ -146,6 +147,7 @@ ESP32-S3 AI 开发板固件（按用途选一个）
 | 综合硬件测试 | [`esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin) | ~1.1 MB |
 | 麦克纳姆轮遥控 | [`esp32-s3-ai-dev-board-mecanum-robot/.../esp32-s3-ai-dev-board-mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin) | ~1.1 MB |
 | 小智 AI 语音助手 | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin) | ~8.6 MB |
+| 小智 + ST7789 | [`esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin) | ~8.4 MB |
 
 ### 命令行烧录（esptool）
 
@@ -163,6 +165,10 @@ esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
 # 小智 AI
 esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
   esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin
+
+# 小智 + ST7789（含 0x800000 资源分区）
+esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
+  esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin
 ```
 
 ### 图形工具
@@ -388,6 +394,8 @@ idf.py -p /dev/ttyUSB0 flash monitor
 | 供电 | 转电机 / 舵机前须外接 **6–15V** 锂电池；USB 只烧录 |
 
 ### 快速开始
+
+不想编译时，直接烧录合并包 [`esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin)（地址 `0x0`，已含资源分区）。
 
 ```bash
 get_idf_v6.1
@@ -720,6 +728,7 @@ esp32-s3-ai-dev-board/
 │   ├── scripts/build.py
 │   └── main/boards/esp32-s3-ai-dev-board/             ← 本板引脚与摄像头适配
 └── esp32-s3-ai-dev-board-xiaozhi-st7789-idf/          ← 小智 + ST7789 240×240 + 语音控电机 / 舵机
+    ├── esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin  ← 预编译合并固件
     ├── scripts/build.py
     └── main/boards/esp32-s3-ai-dev-board/             ← ST7789、M1（GPIO13/14）、舵机 GPIO38
 ```
