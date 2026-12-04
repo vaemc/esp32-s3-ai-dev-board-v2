@@ -1,0 +1,59 @@
+#ifndef _BOARD_CONFIG_H_
+#define _BOARD_CONFIG_H_
+
+#include <driver/gpio.h>
+
+#define AUDIO_INPUT_SAMPLE_RATE 16000
+#define AUDIO_OUTPUT_SAMPLE_RATE 24000
+
+// Simplex I2S: independent MIC and SPK buses
+#define AUDIO_I2S_METHOD_SIMPLEX
+
+#define AUDIO_I2S_MIC_GPIO_DIN GPIO_NUM_18  // MIC_I2S_SD
+#define AUDIO_I2S_MIC_GPIO_SCK GPIO_NUM_8   // MIC_I2S_SCK
+#define AUDIO_I2S_MIC_GPIO_WS GPIO_NUM_3    // MIC_I2S_WS
+
+#define AUDIO_I2S_SPK_GPIO_DOUT GPIO_NUM_9   // SPK_I2S_DOUT
+#define AUDIO_I2S_SPK_GPIO_BCLK GPIO_NUM_10  // SPK_I2S_BCLK
+#define AUDIO_I2S_SPK_GPIO_LRCK GPIO_NUM_11  // SPK_I2S_LRC
+#define AUDIO_I2S_SPK_GPIO_CTRL GPIO_NUM_12  // NS4168 CTRL (3.3V=right, ~1V=left)
+
+#define BUILTIN_LED_GPIO GPIO_NUM_NC
+#define BOOT_BUTTON_GPIO GPIO_NUM_NC
+#define TOUCH_BUTTON_GPIO GPIO_NUM_NC
+#define VOLUME_UP_BUTTON_GPIO GPIO_NUM_NC
+#define VOLUME_DOWN_BUTTON_GPIO GPIO_NUM_NC
+
+// USB OTG Host UVC (same pins as esp32-s3-ai-dev-board-test-idf)
+#define USB_CAMERA_DM_GPIO GPIO_NUM_19
+#define USB_CAMERA_DP_GPIO GPIO_NUM_20
+
+// ST7789 240x240 SPI LCD (same flying-wire pins as the previous panel)
+#define DISPLAY_WIDTH 240
+#define DISPLAY_HEIGHT 240
+#define DISPLAY_MIRROR_X false
+#define DISPLAY_MIRROR_Y false
+#define DISPLAY_SWAP_XY false
+#define DISPLAY_OFFSET_X 0
+#define DISPLAY_OFFSET_Y 0
+#define DISPLAY_SPI_MODE 3
+#define DISPLAY_INVERT_COLOR true
+
+#define DISPLAY_SPI_SCLK_PIN GPIO_NUM_4    // SCL
+#define DISPLAY_SPI_MOSI_PIN GPIO_NUM_5    // SDA
+#define DISPLAY_SPI_RESET_PIN GPIO_NUM_6   // RST
+#define DISPLAY_SPI_DC_PIN GPIO_NUM_7      // DC
+#define DISPLAY_SPI_CS_PIN GPIO_NUM_15     // CS
+#define DISPLAY_BACKLIGHT_PIN GPIO_NUM_16  // BLK
+#define DISPLAY_BACKLIGHT_OUTPUT_INVERT false
+
+// DuPont / flying-wire panel: 40MHz often causes horizontal noise flicker.
+#define DISPLAY_SPI_SCLK_HZ (20 * 1000 * 1000)
+
+// Motor 1 (L9110S IN1/IN2) and expansion servo. See the board collection README.
+#define MOTOR1_IN1_GPIO GPIO_NUM_13
+#define MOTOR1_IN2_GPIO GPIO_NUM_14
+#define SERVO_GPIO GPIO_NUM_38
+#define SERVO_CENTER_ANGLE 90
+
+#endif  // _BOARD_CONFIG_H_
