@@ -1,0 +1,9 @@
+# Keep these on for a plain idf.py build. ESP-SR marks every wake model
+# "default False", which Kconfig treats as n, so the model is otherwise
+# left out of generated_assets.bin and the merged flash image.
+CONFIG_SR_WN_WN9_NIHAOXIAOZHI_TTS=y
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_USE_CLIB_STRING=y
+CONFIG_LV_USE_CLIB_SPRINTF=y
+CONFIG_LV_FONT_FMT_TXT_LARGE=y
+CONFIG_LV_USE_LODEPNG=y

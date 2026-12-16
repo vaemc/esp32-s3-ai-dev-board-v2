@@ -6,6 +6,8 @@
 
 #include <driver/gpio.h>
 #include <esp_log.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #define TAG "Esp32S3AiDevBoard"
 
@@ -27,14 +29,29 @@ private:
         gpio_set_level(AUDIO_I2S_SPK_GPIO_CTRL, 1);
     }
 
+    void InitializeCameraPower() {
+        gpio_config_t io_conf = {
+            .pin_bit_mask = (1ULL << USB_CAMERA_PWR_GPIO),
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        ESP_ERROR_CHECK(gpio_config(&io_conf));
+        gpio_set_level(USB_CAMERA_PWR_GPIO, 1);
+        ESP_LOGI(TAG, "Camera PWR GPIO%d HIGH (MOS on)", USB_CAMERA_PWR_GPIO);
+        vTaskDelay(pdMS_TO_TICKS(300));
+    }
+
     void InitializeCamera() {
-        ESP_LOGI(TAG, "Init USB UVC camera (DM=GPIO%d DP=GPIO%d)", USB_CAMERA_DM_GPIO,
-                 USB_CAMERA_DP_GPIO);
+        ESP_LOGI(TAG, "Init USB UVC camera (DM=GPIO%d DP=GPIO%d PWR=GPIO%d)", USB_CAMERA_DM_GPIO,
+                 USB_CAMERA_DP_GPIO, USB_CAMERA_PWR_GPIO);
         camera_ = new UsbUvcCamera();
     }
 
 public:
     Esp32S3AiDevBoard() {
+        InitializeCameraPower();
         InitializeSpeakerAmp();
         InitializeCamera();
     }

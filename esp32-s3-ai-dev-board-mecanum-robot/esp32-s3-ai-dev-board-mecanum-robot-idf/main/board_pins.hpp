@@ -43,5 +43,7 @@ inline constexpr uint32_t kDriveWatchdogMs = 400;
 // USB OTG Host (internal PHY)
 inline constexpr gpio_num_t kUsbDm = GPIO_NUM_19;
 inline constexpr gpio_num_t kUsbDp = GPIO_NUM_20;
+// 摄像头 5V 由 MOS 管开关：GPIO40 高 = 供电，低 = 断电
+inline constexpr gpio_num_t kCamPwrPin = GPIO_NUM_40;
 
 } // namespace board

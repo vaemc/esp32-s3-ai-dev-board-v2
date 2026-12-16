@@ -32,9 +32,15 @@ inline constexpr size_t kServoCount = sizeof(kServoPins) / sizeof(kServoPins[0])
 // USB OTG Host (internal PHY)
 inline constexpr gpio_num_t kUsbDm = GPIO_NUM_19;
 inline constexpr gpio_num_t kUsbDp = GPIO_NUM_20;
+// 摄像头 5V 由 MOS 管开关：GPIO40 高 = 供电，低 = 断电
+inline constexpr gpio_num_t kCamPwrPin = GPIO_NUM_40;
 
 // BOOT0 键（IO0，板载上拉，按下为低）
 inline constexpr gpio_num_t kBoot0 = GPIO_NUM_0;
+
+// --- WS2812B 灯珠 ×2（单线串接，RMT 输出）---
+inline constexpr gpio_num_t kLedWs2812Pin = GPIO_NUM_39;
+inline constexpr size_t kLedCount = 2;
 
 // 麦克风 / 扬声器（与 xiaozhi 板级一致：simplex I2S）
 inline constexpr gpio_num_t kMicDin = GPIO_NUM_18;   // MIC_I2S_SD

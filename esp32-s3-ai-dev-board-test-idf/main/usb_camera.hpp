@@ -15,6 +15,9 @@ public:
     static UsbCamera &instance();
 
     esp_err_t start();
+    // GPIO40 → MOS 管：true 拉高供电，false 拉低断电
+    esp_err_t setPower(bool on);
+    bool powered() const;
     bool connected() const;
     // Copies latest JPEG into caller buffer; returns copied length (0 if none).
     size_t copyLatestJpeg(uint8_t *dst, size_t dst_cap);
@@ -24,4 +27,5 @@ public:
 private:
     UsbCamera() = default;
     bool started_ = false;
+    bool powered_ = false;
 };

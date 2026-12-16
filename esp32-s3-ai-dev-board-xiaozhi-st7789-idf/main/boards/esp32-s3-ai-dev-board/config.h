@@ -27,6 +27,8 @@
 // USB OTG Host UVC (same pins as esp32-s3-ai-dev-board-test-idf)
 #define USB_CAMERA_DM_GPIO GPIO_NUM_19
 #define USB_CAMERA_DP_GPIO GPIO_NUM_20
+// Camera 5V MOSFET: GPIO40 HIGH = powered, LOW = off
+#define USB_CAMERA_PWR_GPIO GPIO_NUM_40
 
 // ST7789 240x240 SPI LCD (same flying-wire pins as the previous panel)
 #define DISPLAY_WIDTH 240

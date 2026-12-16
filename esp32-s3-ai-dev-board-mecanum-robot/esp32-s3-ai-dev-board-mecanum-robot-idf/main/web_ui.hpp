@@ -79,6 +79,11 @@ input,.footer code{-webkit-user-select:text;user-select:text;-webkit-touch-callo
   border-radius:999px;padding:8px 12px;font-size:.78rem;cursor:pointer
 }
 .chip:active{background:rgba(62,207,178,.22);border-color:rgba(62,207,178,.45)}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.chip.cam-on{
+  background:rgba(62,207,178,.18);border-color:rgba(62,207,178,.42);color:#b7f3e5;font-weight:650
+}
+.chip.cam-on:active{background:rgba(62,207,178,.32)}
 .row{display:flex;align-items:center;gap:12px}
 .row label{min-width:64px;font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:6px}
 .row label svg{width:16px;height:16px;color:var(--accent)}
@@ -140,9 +145,14 @@ input[type=range]::-webkit-slider-thumb{
       <h2>摄像头</h2>
       <span>USB UVC · MJPEG</span>
     </div>
+    <div class="cam-actions">
+      <button class="chip cam-on" id="camOpen" type="button">打开摄像头</button>
+      <button class="chip" id="camClose" type="button">关闭摄像头</button>
+    </div>
+    <p class="hint" style="text-align:left;margin:0 0 10px">点「打开」把 <b>GPIO40</b> 拉高供电。<b>不用时请关掉</b>，拉低 GPIO40 断电，避免发烫。</p>
     <div class="cam-wrap">
-      <img id="cam" alt="camera" src="/stream"/>
-      <div class="cam-badge" id="camBadge">预览中</div>
+      <img id="cam" alt="camera" style="display:none"/>
+      <div class="cam-badge" id="camBadge">未打开</div>
     </div>
   </section>
 
@@ -209,8 +219,11 @@ input[type=range]::-webkit-slider-thumb{
   const servoVal = document.getElementById('servoVal');
   const cam = document.getElementById('cam');
   const camBadge = document.getElementById('camBadge');
+  const camOpen = document.getElementById('camOpen');
+  const camClose = document.getElementById('camClose');
 
   let ws = null, wsReady = false, activeDir = null, servoTimer = null, holdTimer = null;
+  let camStarted = false, camPowered = false, camBusy = false;
 
   function setStatus(ok, text){
     statusEl.classList.toggle('ok', !!ok);
@@ -315,16 +328,77 @@ input[type=range]::-webkit-slider-thumb{
     btn.addEventListener('click', function(){ sendGimbal(btn.getAttribute('data-angle')); });
   });
 
+  function stopCam(){
+    cam.removeAttribute('src');
+    cam.style.display = 'none';
+    camStarted = false;
+    camBadge.textContent = '未打开';
+  }
+  function startCam(){
+    if(camStarted) return;
+    camStarted = true;
+    camBadge.textContent = '等待画面';
+    cam.src = '/stream?' + Date.now();
+  }
+  function setCamPower(on){
+    return fetch('/api/camera', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({on: !!on})
+    }).then(function(r){
+      if(!r.ok) throw new Error('camera');
+      camPowered = !!on;
+    });
+  }
+  function openCam(){
+    if(camBusy || (camPowered && camStarted)) return;
+    camBusy = true;
+    camBadge.textContent = '正在上电…';
+    setCamPower(true).then(function(){
+      startCam();
+      camBadge.textContent = '已供电 · 等待画面';
+    }).catch(function(){
+      camBadge.textContent = '打开失败';
+    }).finally(function(){ camBusy = false; });
+  }
+  function closeCam(){
+    if(camBusy) return;
+    camBusy = true;
+    stopCam();
+    setCamPower(false).then(function(){
+      camBadge.textContent = '已关闭 · GPIO40 低';
+    }).catch(function(){
+      camBadge.textContent = '关闭失败';
+    }).finally(function(){ camBusy = false; });
+  }
+
+  camOpen.addEventListener('click', openCam);
+  camClose.addEventListener('click', closeCam);
+
   cam.addEventListener('error', function(){
+    if(!camPowered) return;
     camBadge.textContent = '无画面 · 请插入 USB 摄像头';
-    setTimeout(function(){ cam.src = '/stream?' + Date.now(); }, 2000);
+    setTimeout(function(){
+      if(camPowered) cam.src = '/stream?' + Date.now();
+    }, 2000);
   });
-  cam.addEventListener('load', function(){ camBadge.textContent = '预览中'; });
+  cam.addEventListener('load', function(){
+    if(camPowered){
+      cam.style.display = 'block';
+      camBadge.textContent = '预览中';
+    }
+  });
 
   fetch('/api/status').then(function(r){ return r.json(); }).then(function(j){
     if(j.ssid) document.getElementById('ssidHint').textContent = j.ssid;
     if(typeof j.servo === 'number') setGimbalUi(j.servo);
-    if(j.camera_connected === false) camBadge.textContent = '等待摄像头';
+    camPowered = !!j.camera_powered;
+    if(camPowered){
+      startCam();
+      camBadge.textContent = j.camera_connected ? '预览中' : '已供电 · 等待摄像头';
+    }else{
+      camBadge.textContent = '未打开';
+    }
     setStatus(true, '已连接');
   }).catch(function(){ setStatus(false, '状态获取失败'); });
 

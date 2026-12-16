@@ -7,6 +7,8 @@ idf_component_register(
         "wifi_ap.cpp"
         "usb_camera.cpp"
         "web_server.cpp"
+        "led_driver.cpp"
+        "led_strip_encoder.c"
     INCLUDE_DIRS "."
     REQUIRES
         nvs_flash
@@ -21,8 +23,11 @@ idf_component_register(
         esp_driver_i2s
         esp_driver_ledc
         esp_driver_mcpwm
+        esp_driver_rmt
         esp_psram
         esp_timer
+    EMBED_FILES
+        "${CMAKE_CURRENT_LIST_DIR}/../assets/test.wav"
 )
 
-target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu++17)
+target_compile_options(${COMPONENT_LIB} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>)

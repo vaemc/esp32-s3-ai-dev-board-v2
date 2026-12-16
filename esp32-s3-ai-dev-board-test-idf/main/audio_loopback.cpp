@@ -8,11 +8,18 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
+
+extern "C" {
+extern const uint8_t test_wav_start[] asm("_binary_test_wav_start");
+extern const uint8_t test_wav_end[] asm("_binary_test_wav_end");
+}
 
 namespace {
 
@@ -22,11 +29,77 @@ constexpr int kMaxSeconds = 8;
 constexpr int kMaxSamples = board::kAudioSampleRate * kMaxSeconds;
 constexpr int kVolumePct = 80;
 
+enum class AudioState : uint8_t { Idle, Recording, Playing, PlayingWav };
+
 i2s_chan_handle_t s_tx = nullptr;
 i2s_chan_handle_t s_rx = nullptr;
 int16_t *s_pcm = nullptr;
 // 立体声一帧 2.5KB，不能放在 audio_loop 的 4KB 栈上
 int32_t s_tx_raw[kFrameSamples * 2];
+SemaphoreHandle_t s_lock = nullptr;
+std::atomic<AudioState> s_state{AudioState::Idle};
+std::atomic<bool> s_wav_pending{false};
+
+struct WavPcm {
+    const uint8_t *data = nullptr;
+    int samples = 0;
+    int rate = 0;
+    int channels = 0;
+};
+
+uint16_t rd16(const uint8_t *p)
+{
+    return static_cast<uint16_t>(p[0] | (p[1] << 8));
+}
+
+uint32_t rd32(const uint8_t *p)
+{
+    return static_cast<uint32_t>(p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24));
+}
+
+bool parse_wav(const uint8_t *buf, size_t size, WavPcm *out)
+{
+    if (size < 12 || std::memcmp(buf, "RIFF", 4) != 0 || std::memcmp(buf + 8, "WAVE", 4) != 0) {
+        return false;
+    }
+    size_t off = 12;
+    int rate = 0, channels = 0, bits = 0;
+    const uint8_t *data = nullptr;
+    uint32_t data_bytes = 0;
+    while (off + 8 <= size) {
+        const uint32_t chunk_id = rd32(buf + off);
+        const uint32_t chunk_sz = rd32(buf + off + 4);
+        off += 8;
+        if (off + chunk_sz > size) {
+            break;
+        }
+        if (chunk_id == 0x20746d66) { // 'fmt '
+            if (chunk_sz < 16) {
+                return false;
+            }
+            const uint16_t format = rd16(buf + off);
+            channels = rd16(buf + off + 2);
+            rate = static_cast<int>(rd32(buf + off + 4));
+            bits = rd16(buf + off + 14);
+            if (format != 1 || bits != 16 || channels < 1) {
+                ESP_LOGE(TAG, "WAV 需 16-bit PCM，format=%u bits=%d ch=%d", format, bits, channels);
+                return false;
+            }
+        } else if (chunk_id == 0x61746164) { // 'data'
+            data = buf + off;
+            data_bytes = chunk_sz;
+        }
+        off += (chunk_sz + 1u) & ~1u;
+    }
+    if (!data || rate <= 0 || channels < 1 || data_bytes < 2) {
+        return false;
+    }
+    out->data = data;
+    out->channels = channels;
+    out->rate = rate;
+    out->samples = static_cast<int>(data_bytes / (static_cast<uint32_t>(channels) * 2u));
+    return out->samples > 0;
+}
 
 bool boot0_pressed()
 {
@@ -233,9 +306,9 @@ void write_silence(int frames)
     }
 }
 
-void play_pcm(int samples)
+void play_pcm_buf(const int16_t *src, int samples)
 {
-    if (samples <= 0) {
+    if (samples <= 0 || !src) {
         return;
     }
     // 先跑静音时钟再开功放。播完再送一段静音，把 DMA（6×240 样点）里的尾音放完，然后关断。
@@ -245,11 +318,73 @@ void play_pcm(int samples)
     vTaskDelay(pdMS_TO_TICKS(20));
     for (int off = 0; off < samples; off += kFrameSamples) {
         int n = std::min(kFrameSamples, samples - off);
-        write_pcm(s_pcm + off, n);
+        write_pcm(src + off, n);
     }
     write_silence(5);
     set_spk_amp(false);
     ESP_ERROR_CHECK(i2s_channel_disable(s_tx));
+}
+
+void play_pcm(int samples)
+{
+    play_pcm_buf(s_pcm, samples);
+}
+
+void play_embedded_wav()
+{
+    WavPcm wav;
+    const size_t size = static_cast<size_t>(test_wav_end - test_wav_start);
+    if (!parse_wav(test_wav_start, size, &wav)) {
+        ESP_LOGE(TAG, "内嵌 WAV 无效");
+        return;
+    }
+    if (wav.rate != board::kAudioSampleRate) {
+        ESP_LOGE(TAG, "WAV 采样率 %d，需要 %d", wav.rate, board::kAudioSampleRate);
+        return;
+    }
+
+    s_state.store(AudioState::PlayingWav);
+    ESP_LOGI(TAG, "播放内嵌 WAV：%d samples / %d Hz / %d ch（%.2fs）", wav.samples, wav.rate,
+             wav.channels, wav.samples / static_cast<float>(wav.rate));
+
+    int16_t frame[kFrameSamples];
+    ESP_ERROR_CHECK(i2s_channel_enable(s_tx));
+    write_silence(1);
+    set_spk_amp(true);
+    vTaskDelay(pdMS_TO_TICKS(20));
+    for (int off = 0; off < wav.samples; off += kFrameSamples) {
+        const int n = std::min(kFrameSamples, wav.samples - off);
+        for (int i = 0; i < n; ++i) {
+            const uint8_t *p = wav.data + static_cast<size_t>(off + i) * wav.channels * 2u;
+            if (wav.channels >= 2) {
+                const int32_t l = static_cast<int16_t>(rd16(p));
+                const int32_t r = static_cast<int16_t>(rd16(p + 2));
+                frame[i] = static_cast<int16_t>((l + r) / 2);
+            } else {
+                frame[i] = static_cast<int16_t>(rd16(p));
+            }
+        }
+        write_pcm(frame, n);
+    }
+    write_silence(5);
+    set_spk_amp(false);
+    ESP_ERROR_CHECK(i2s_channel_disable(s_tx));
+    ESP_LOGI(TAG, "WAV 播放结束");
+    s_state.store(AudioState::Idle);
+}
+
+void wav_task(void *)
+{
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+        ESP_LOGW(TAG, "音频忙，跳过 WAV");
+        s_wav_pending.store(false);
+        vTaskDelete(nullptr);
+        return;
+    }
+    play_embedded_wav();
+    xSemaphoreGive(s_lock);
+    s_wav_pending.store(false);
+    vTaskDelete(nullptr);
 }
 
 void loop_task(void *)
@@ -264,8 +399,20 @@ void loop_task(void *)
         if (!boot0_pressed()) {
             continue;
         }
+        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) {
+            // WAV 播放中：等到松开，避免松手被当成一次新的录音
+            while (boot0_pressed()) {
+                vTaskDelay(pdMS_TO_TICKS(20));
+            }
+            continue;
+        }
+        if (!boot0_pressed()) {
+            xSemaphoreGive(s_lock);
+            continue;
+        }
 
         ESP_LOGI(TAG, "录音中…");
+        s_state.store(AudioState::Recording);
         const int64_t t0 = esp_timer_get_time();
         int n = record_while_pressed();
         const float wall_s = (esp_timer_get_time() - t0) / 1e6f;
@@ -273,8 +420,11 @@ void loop_task(void *)
         ESP_LOGI(TAG, "录到 %d samples，PCM %.2fs / 墙钟 %.2fs（比值 %.2f）", n, pcm_s, wall_s,
                  wall_s > 0.001f ? pcm_s / wall_s : 0.f);
 
+        s_state.store(AudioState::Playing);
         play_pcm(n);
         ESP_LOGI(TAG, "播放结束");
+        s_state.store(AudioState::Idle);
+        xSemaphoreGive(s_lock);
 
         while (boot0_pressed()) {
             vTaskDelay(pdMS_TO_TICKS(20));
@@ -293,6 +443,11 @@ esp_err_t start()
     ESP_RETURN_ON_ERROR(init_spk_amp(), TAG, "amp");
     ESP_RETURN_ON_ERROR(init_i2s(), TAG, "i2s");
 
+    s_lock = xSemaphoreCreateMutex();
+    if (!s_lock) {
+        return ESP_ERR_NO_MEM;
+    }
+
     s_pcm = static_cast<int16_t *>(
         heap_caps_malloc(kMaxSamples * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_pcm) {
@@ -303,9 +458,50 @@ esp_err_t start()
         return ESP_ERR_NO_MEM;
     }
 
+    WavPcm wav;
+    const size_t size = static_cast<size_t>(test_wav_end - test_wav_start);
+    if (parse_wav(test_wav_start, size, &wav)) {
+        ESP_LOGI(TAG, "内嵌 test.wav %u bytes，%d Hz / %d ch / %.2fs", static_cast<unsigned>(size),
+                 wav.rate, wav.channels, wav.samples / static_cast<float>(wav.rate));
+    } else {
+        ESP_LOGW(TAG, "内嵌 test.wav 无法解析");
+    }
+
     // 优先级高于默认 Wi-Fi/HTTP，避免录音时 DMA 溢出丢样（听起来会「加速」）
     BaseType_t ok = xTaskCreate(loop_task, "audio_loop", 4096, nullptr, 10, nullptr);
     return ok == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+esp_err_t playEmbeddedWav()
+{
+    bool expected = false;
+    if (!s_wav_pending.compare_exchange_strong(expected, true)) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (s_state.load() != AudioState::Idle) {
+        s_wav_pending.store(false);
+        return ESP_ERR_INVALID_STATE;
+    }
+    BaseType_t ok = xTaskCreate(wav_task, "wav_play", 4096, nullptr, 9, nullptr);
+    if (ok != pdPASS) {
+        s_wav_pending.store(false);
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+const char *stateName()
+{
+    switch (s_state.load()) {
+    case AudioState::Recording:
+        return "recording";
+    case AudioState::Playing:
+        return "playing";
+    case AudioState::PlayingWav:
+        return "playing_wav";
+    default:
+        return "idle";
+    }
 }
 
 } // namespace AudioLoopback

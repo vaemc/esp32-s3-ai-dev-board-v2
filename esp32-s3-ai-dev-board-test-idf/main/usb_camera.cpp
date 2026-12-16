@@ -1,5 +1,7 @@
 #include "usb_camera.hpp"
+#include "board_pins.hpp"
 
+#include "driver/gpio.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_private/usb_phy.h"
@@ -23,6 +25,26 @@ constexpr int kUsbHostPrio = 15;
 constexpr int kFrameQueueLen = 4;
 constexpr int kEnumPowerCycleMs = 10;
 constexpr int kEnumRetryIdleMs = 3000;
+constexpr int kCamPwrSettleMs = 300;
+
+void initCamPwrPin()
+{
+    static bool inited = false;
+    if (inited) {
+        return;
+    }
+    const gpio_config_t io = {
+        .pin_bit_mask = 1ULL << static_cast<uint32_t>(board::kCamPwrPin),
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    ESP_ERROR_CHECK(gpio_config(&io));
+    gpio_set_level(board::kCamPwrPin, 0);
+    inited = true;
+    ESP_LOGI(TAG, "camera PWR GPIO%d default LOW (MOS off)", static_cast<int>(board::kCamPwrPin));
+}
 
 constexpr size_t kFrameBuf720p = 280 * 1024;
 constexpr size_t kFrameBufSvga = 160 * 1024;
@@ -289,6 +311,24 @@ bool UsbCamera::connected() const
     return s_cam_connected;
 }
 
+bool UsbCamera::powered() const
+{
+    return powered_;
+}
+
+esp_err_t UsbCamera::setPower(bool on)
+{
+    initCamPwrPin();
+    gpio_set_level(board::kCamPwrPin, on ? 1 : 0);
+    powered_ = on;
+    ESP_LOGI(TAG, "camera PWR GPIO%d %s", static_cast<int>(board::kCamPwrPin),
+             on ? "HIGH (MOS on)" : "LOW (MOS off)");
+    if (on) {
+        vTaskDelay(pdMS_TO_TICKS(kCamPwrSettleMs));
+    }
+    return ESP_OK;
+}
+
 size_t UsbCamera::copyLatestJpeg(uint8_t *dst, size_t dst_cap)
 {
     if (!dst || !dst_cap) {
@@ -337,6 +377,8 @@ esp_err_t UsbCamera::start()
     if (!s_frame_q || !s_latest_lock) {
         return ESP_ERR_NO_MEM;
     }
+
+    initCamPwrPin();
 
     esp_log_level_set("ENUM", ESP_LOG_DEBUG);
     esp_log_level_set("HUB", ESP_LOG_INFO);

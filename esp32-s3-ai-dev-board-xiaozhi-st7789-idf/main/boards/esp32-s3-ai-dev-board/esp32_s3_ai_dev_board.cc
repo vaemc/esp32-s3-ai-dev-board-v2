@@ -7,6 +7,8 @@
 
 #include <driver/gpio.h>
 #include <driver/spi_master.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_vendor.h>
@@ -88,14 +90,29 @@ private:
                                      DISPLAY_MIRROR_Y, DISPLAY_SWAP_XY);
     }
 
+    void InitializeCameraPower() {
+        gpio_config_t io_conf = {
+            .pin_bit_mask = (1ULL << USB_CAMERA_PWR_GPIO),
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        ESP_ERROR_CHECK(gpio_config(&io_conf));
+        gpio_set_level(USB_CAMERA_PWR_GPIO, 1);
+        ESP_LOGI(TAG, "Camera PWR GPIO%d HIGH (MOS on)", USB_CAMERA_PWR_GPIO);
+        vTaskDelay(pdMS_TO_TICKS(300));
+    }
+
     void InitializeCamera() {
-        ESP_LOGI(TAG, "Init USB UVC camera (DM=GPIO%d DP=GPIO%d)", USB_CAMERA_DM_GPIO,
-                 USB_CAMERA_DP_GPIO);
+        ESP_LOGI(TAG, "Init USB UVC camera (DM=GPIO%d DP=GPIO%d PWR=GPIO%d)", USB_CAMERA_DM_GPIO,
+                 USB_CAMERA_DP_GPIO, USB_CAMERA_PWR_GPIO);
         camera_ = new UsbUvcCamera();
     }
 
 public:
     Esp32S3AiDevBoard() {
+        InitializeCameraPower();
         InitializeSpeakerAmp();
         InitializeSpi();
         InitializeSt7789Display();

@@ -6,7 +6,7 @@
 
 | 内容 | 路径 | 作用 |
 |------|------|------|
-| 综合硬件自检 | [`esp32-s3-ai-dev-board-test-idf`](esp32-s3-ai-dev-board-test-idf/) | SoftAP 网页调试台：电机 / 舵机 / USB 摄像头；BOOT0 按住录音 / 松开播放 |
+| 综合硬件自检 | [`esp32-s3-ai-dev-board-test-idf`](esp32-s3-ai-dev-board-test-idf/) | SoftAP 网页调试台：电机 / 舵机 / USB 摄像头 / WS2812B 灯珠 / 音频；BOOT0 按住录音 / 松开播放；网页播放按钮会播出「欢迎使用ESP32 AI开发板」 |
 | 麦克纳姆轮遥控 | [`esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/) | SoftAP 网页：十方向麦克纳姆运动、GPIO38 舵机、USB 摄像头预览 |
 | 小智 AI 语音助手 | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/) | 离线唤醒、大模型对话、看图问答 |
 | 小智 + ST7789 语音控电机 / 舵机 | [`esp32-s3-ai-dev-board-xiaozhi-st7789-idf`](esp32-s3-ai-dev-board-xiaozhi-st7789-idf/) | ST7789 240×240 屏，语音控制第 1 路电机和 GPIO38 舵机 |
@@ -25,19 +25,21 @@ ESP32-S3 AI 开发板固件（按用途选一个）
         │
         ├── 四路电机（L9110S 一类双脚驱动 / 麦克纳姆运动学）
         ├── 七路扩展 IO（舵机 / 传感器 / 显示）
+        ├── WS2812B 灯珠 ×2（GPIO39）
         ├── 麦克风 + NS4168 扬声器
-        └── USB OTG 摄像头（GPIO19/20）
+        └── USB OTG 摄像头（GPIO19/20，5V 由 GPIO40 MOS 管开关）
 ```
 
 | 能力 | 说明 |
 |------|------|
-| USB 摄像头 | USB OTG Host + UVC（MJPEG），GPIO19/20；端子 **MX1.25**，线序 `5V · D− · D+ · GND` |
+| USB 摄像头 | USB OTG Host + UVC（MJPEG），GPIO19/20；**5V 由 GPIO40 MOS 管开关**（拉高才供电）；不用时拉低 GPIO40，避免发烫；端子 **MX1.25**，线序 `5V · D− · D+ · GND` |
 | 麦克风 | 独立 I2S 采集；`test-idf` 可录音回放，`xiaozhi` 可做语音唤醒与对话 |
-| 扬声器 | NS4168 I2S 功放；`test-idf` 可播放录音，`xiaozhi` 可播 TTS；外接端子 **MX1.25** |
+| 扬声器 | NS4168 I2S 功放；`test-idf` 网页点「播放测试音」会播出「欢迎使用ESP32 AI开发板」，也可回放录音；`xiaozhi` 可播 TTS；外接端子 **MX1.25** |
 | 四路电机 | 双脚控制（高低电平或 PWM）；`mecanum-robot` 提供十方向麦克纳姆遥控 |
 | 七路扩展 IO | 可接 **7 路舵机**，或改接 LCD / OLED、温湿度等传感器与模块；`mecanum-robot` 默认用 **GPIO38** |
+| WS2812B 灯珠 | 板载 **2 颗**，GPIO39 单线串接（RMT）；`test-idf` 网页「灯珠」Tab 可独立调色 / 模式 / 亮度 |
 
-> **建议：** 先烧 `test-idf` 确认电机 / 舵机 / 摄像头 / 麦克风扬声器正常；要跑车用 `mecanum-robot`；要语音对话用小智例程。  
+> **建议：** 先烧 `test-idf` 确认电机 / 舵机 / 摄像头 / 灯珠 / 麦克风扬声器正常；要跑车用 `mecanum-robot`；要语音对话用小智例程。  
 > **供电：** USB **只能烧录 / 调试**，**不给电机、舵机、板载 5V 外设供电**；要让电机 / 舵机转动，必须外接 **6–15V** 锂电池（见下文「供电与接线」）。
 
 ---
@@ -77,8 +79,8 @@ ESP32-S3 AI 开发板固件（按用途选一个）
 2. **外接 6–15V 锂电池**（推荐 **2 节串联**，最多 3 节）；USB **只用于烧录**，不能给电机 / 舵机 / 5V 供电。  
 3. **直接烧录** [`esp32-s3-ai-dev-board-test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin)（见下文「预编译固件」），无需先编译。  
 4. 手机/电脑连接开放热点 **`ESP32-S3-AI-Board-XXXXXX`**（无密码；`XXXXXX` 为 SoftAP MAC 后 3 字节）。  
-5. 浏览器打开 `http://192.168.4.1/`，用三个 Tab 测电机、舵机、摄像头。  
-6. **按住 BOOT0（IO0）录音，松开播放**，确认麦克风 / 扬声器正常。  
+5. 浏览器打开 `http://192.168.4.1/`，用五个 Tab 测电机、舵机、摄像头、灯珠、音频。摄像头 Tab 要点 **「打开摄像头」**（拉高 GPIO40）才会供电；不用时请关闭，拉低 GPIO40，避免发烫。  
+6. 「音频」Tab 点 **「播放测试音」**，扬声器会播放「欢迎使用ESP32 AI开发板」；也可 **按住 BOOT0（IO0）录音，松开播放**，确认麦克风 / 扬声器正常。  
 7. **串口监控请走 UART**（摄像头占用 OTG 时不要用 USB-JTAG）。
 
 ### 你想遥控麦克纳姆轮小车
@@ -86,14 +88,14 @@ ESP32-S3 AI 开发板固件（按用途选一个）
 1. **外接 6–15V 锂电池**（推荐 2 节串联）；USB 只烧录。  
 2. 烧录 [`esp32-s3-ai-dev-board-mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin)，或进入该目录用 `get_idf_v6.1` + `idf.py build flash`。  
 3. 连接热点 **`Mecanum-Robot-XXXXXX`**，浏览器打开 `http://192.168.4.1/`。  
-4. 十方向遥控；云台用 GPIO38 滑块或 **左 0° / 中 90° / 右 180°** 快捷角；插入 USB 摄像头可看实时画面。  
+4. 十方向遥控；云台用 GPIO38 滑块或 **左 0° / 中 90° / 右 180°** 快捷角；点 **「打开摄像头」**（拉高 GPIO40）可看实时画面，不用时请关闭以免发烫。  
 5. 细节见子目录 [`README.md`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/README.md)。
 
 ### 你想做 AI 语音助手 / 看图问答
 
 1. 烧录 [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin)，或按源码用 `scripts/build.py` 编译。  
 2. 按小智流程配网、绑定；烧录与日志走 **UART**。  
-3. **若板子已接好 USB 摄像头**：唤醒小智后可直接问她「**你看到了什么**」，她会拍照并描述画面。  
+3. **若板子已接好 USB 摄像头**：唤醒小智后可直接问她「**你看到了什么**」，她会拍照并描述画面。摄像头 5V 由 GPIO40 MOS 管控制，该固件启动时会拉高 GPIO40。  
 4. 体验唤醒、对话。该固件 MCP 已接 **音量** 与 **`self.camera.take_photo`**。要带 **ST7789 240×240** 屏，并用语音控制电机 / 舵机，改用下一节的 `xiaozhi-st7789-idf`（须先接好 **6–15V 外接锂电池**）。
 
 ### 你想二次开发
@@ -114,7 +116,7 @@ ESP32-S3 AI 开发板固件（按用途选一个）
 | 用途 | 怎么接 | 说明 |
 |------|--------|------|
 | 烧录 / 串口日志 | **UART**（板载 USB-Serial 或外接 USB-TTL） | **仅烧录与调试**；不给电机 / 5V |
-| USB 摄像头 | 板载 **USB OTG**（GPIO19 DM / GPIO20 DP） | 启用 Host 后 **不要** 再用 USB-JTAG 当控制台 |
+| USB 摄像头 | 板载 **USB OTG**（GPIO19 DM / GPIO20 DP）；5V 由 **GPIO40 MOS 管**开关 | 启用 Host 后 **不要** 再用 USB-JTAG 当控制台 |
 
 要点：
 
@@ -147,7 +149,7 @@ ESP32-S3 AI 开发板固件（按用途选一个）
 | 综合硬件测试 | [`esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin`](esp32-s3-ai-dev-board-test-idf/esp32-s3-ai-dev-board-test-idf.bin) | ~1.1 MB |
 | 麦克纳姆轮遥控 | [`esp32-s3-ai-dev-board-mecanum-robot/.../esp32-s3-ai-dev-board-mecanum-robot-idf.bin`](esp32-s3-ai-dev-board-mecanum-robot/esp32-s3-ai-dev-board-mecanum-robot-idf/esp32-s3-ai-dev-board-mecanum-robot-idf.bin) | ~1.1 MB |
 | 小智 AI 语音助手 | [`esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-esp32-idf/esp32-s3-ai-dev-board-xiaozhi-esp32-idf.bin) | ~8.6 MB |
-| 小智 + ST7789 | [`esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin) | ~8.4 MB |
+| 小智 + ST7789 | [`esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin`](esp32-s3-ai-dev-board-xiaozhi-st7789-idf/esp32-s3-ai-dev-board-xiaozhi-st7789-idf.bin) | ~8.7 MB |
 
 ### 命令行烧录（esptool）
 
@@ -188,7 +190,7 @@ esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
 
 | 示例 | 定位 | 适合谁 | 主要用到的外设 |
 |------|------|--------|----------------|
-| [test-idf](#1-综合硬件测试--esp32-s3-ai-dev-board-test-idf) | 开箱自检 / 外设调试台 | 刚拿到板子、对接硬件、排查接线 | 四路电机、七路扩展 IO、USB 摄像头、麦克风 / 扬声器（BOOT0） |
+| [test-idf](#1-综合硬件测试--esp32-s3-ai-dev-board-test-idf) | 开箱自检 / 外设调试台 | 刚拿到板子、对接硬件、排查接线 | 四路电机、七路扩展 IO、USB 摄像头、WS2812B 灯珠、麦克风 / 扬声器（BOOT0 录音回放；网页播放「欢迎使用ESP32 AI开发板」） |
 | [mecanum-robot-idf](#2-麦克纳姆轮遥控--esp32-s3-ai-dev-board-mecanum-robot-idf) | SoftAP 网页十方向遥控小车 | 接好麦克纳姆轮与云台，马上开跑 | 四路电机、GPIO38 舵机、USB 摄像头 |
 | [xiaozhi-esp32-idf](#3-小智-ai-语音助手--esp32-s3-ai-dev-board-xiaozhi-esp32-idf) | 离线唤醒 + 大模型语音对话 | 做 AI 语音入口、看图问答 | 麦克风、扬声器、USB 摄像头 |
 | [xiaozhi-st7789-idf](#4-小智带屏语音控电机--舵机--esp32-s3-ai-dev-board-xiaozhi-st7789-idf) | ST7789 240×240 + 语音控电机 / 舵机 | 要屏幕，并用嘴控制第 1 路电机和 GPIO38 舵机 | 屏幕、麦克风、扬声器、M1 电机、GPIO38 舵机、USB 摄像头 |
@@ -199,14 +201,15 @@ esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
 
 ### 是做什么的
 
-把开发板当成「带网页的调试台」。板子开 SoftAP，手机/电脑连上后打开浏览器，用三个 Tab 分别测电机、舵机、USB 摄像头；另外可用 **BOOT0（IO0）** 按住录音、松开播放，验证麦克风与扬声器，无需改代码就能验证硬件是否工作。
+把开发板当成「带网页的调试台」。板子开 SoftAP，手机/电脑连上后打开浏览器，用五个 Tab 分别测电机、舵机、USB 摄像头、WS2812B 灯珠、音频；另外可用 **BOOT0（IO0）** 按住录音、松开播放，验证麦克风与扬声器，无需改代码就能验证硬件是否工作。
 
 能做什么：
 
 - **四路电机**：高低电平正反转，或 PWM 单独调速（两种模式分开，避免混用）
 - **七路扩展 IO**：固件默认按舵机测 0°–180°、一键回中；硬件上也可改接 LCD / OLED、温湿度等传感器（需自行改固件）
-- **USB UVC 摄像头**：插入 Full-Speed MJPEG 摄像头后实时预览
-- **麦克风 / 扬声器**：按住 **BOOT0（IO0，板载上拉）** 录音，松开播放（最长约 8s，16 kHz mono；I2S 与 xiaozhi 一致）
+- **USB UVC 摄像头**：网页「摄像头」Tab 点 **「打开摄像头」**（拉高 GPIO40）即可预览。**不用时请关闭**，拉低 GPIO40 断电，避免发烫
+- **WS2812B 灯珠**：板载 2 颗（GPIO39），网页里可独立选灯、调颜色 / 模式 / 亮度 / 速度
+- **麦克风 / 扬声器**：按住 **BOOT0（IO0，板载上拉）** 录音，松开播放（最长约 8s，16 kHz mono；I2S 与 xiaozhi 一致）。网页「音频」Tab 点 **「播放测试音」** 会播放：「欢迎使用ESP32 AI开发板」
 
 更细的引脚、HTTP API、源码结构见 [`esp32-s3-ai-dev-board-test-idf/README.md`](esp32-s3-ai-dev-board-test-idf/README.md)。  
 电机、扩展脚与音频脚见下文「硬件引脚速查」。
@@ -214,7 +217,7 @@ esptool.py --chip esp32s3 -p PORT -b 921600 write_flash 0x0 \
 ### 适用人群
 
 - 第一次给这块板烧程序的人
-- 需要排查电机 / 舵机 / 摄像头 / 麦克风扬声器接线的人
+- 需要排查电机 / 舵机 / 摄像头 / 灯珠 / 麦克风扬声器接线的人
 - 做二次开发前想先确认硬件正常的人
 
 ### 环境准备
@@ -247,8 +250,10 @@ idf.py build flash monitor
 4. 浏览器打开 `http://192.168.4.1/`。  
 5. 「电机」Tab：按正转 / 反转 / 停止，再试 PWM。  
 6. 「舵机」Tab：拖动角度、一键回中。  
-7. 「摄像头」Tab：插入 UVC 摄像头后应有 MJPEG 预览。  
-8. **按住 BOOT0（IO0）对着板子说话，松开后扬声器应回放刚录的声音**（最长约 8s）。
+7. 「摄像头」Tab：点 **「打开摄像头」**（GPIO40 拉高）应有 MJPEG 预览。**不用时请点「关闭摄像头」** 拉低 GPIO40，避免发烫。  
+8. 「灯珠」Tab：两颗 WS2812B 应能独立变色；上电默认灯珠 1 蓝色、灯珠 2 绿色。  
+9. 「音频」Tab：点 **「播放测试音」**，扬声器应播放「欢迎使用ESP32 AI开发板」。  
+10. **按住 BOOT0（IO0）对着板子说话，松开后扬声器应回放刚录的声音**（最长约 8s）。
 
 ---
 
@@ -262,7 +267,7 @@ idf.py build flash monitor
 
 - **十方向遥控**：前进 / 后退 / 左右平移 / 四斜向 / 原地顺逆时针；约 400 ms 无指令自动停车  
 - **摄像头云台**：GPIO38 水平舵机；滑块 + **左 0° / 中 90° / 右 180°**  
-- **USB UVC 摄像头**：页面顶部 MJPEG 预览（异步推流，不阻塞遥控）
+- **USB UVC 摄像头**：页面顶部 MJPEG 预览（异步推流，不阻塞遥控）；点 **「打开摄像头」** 拉高 GPIO40 供电，不用时请关闭以免发烫
 
 更细的引脚、协议与源码结构见：
 
@@ -302,7 +307,7 @@ idf.py build flash monitor
 1. 已外接 **6–15V** 锂电池；仅 USB 时电机 / 舵机不会动。  
 2. 连接开放热点 **`Mecanum-Robot-XXXXXX`**，打开 `http://192.168.4.1/`。  
 3. 十方向遥控应能平移 / 斜移 / 原地转；松手后约 400 ms 内停车。  
-4. 云台滑块与三个快捷角按钮可转到对应角度；插入 UVC 摄像头应有顶部预览。
+4. 云台滑块与三个快捷角按钮可转到对应角度；点 **「打开摄像头」**（GPIO40 拉高）应有顶部预览。不用时请关闭，避免发烫。
 
 ---
 
@@ -362,7 +367,7 @@ idf.py -p /dev/ttyUSB0 flash monitor
 3. **已接摄像头时**：对小智说「**你看到了什么**」（或「看一看」），她会拍照并回答画面内容。  
 4. 日志与烧录始终走 UART，勿与摄像头口抢同一物理接口。
 
-> 建议 **上电前插好摄像头**，再问「你看到了什么」。需 Full-Speed UVC MJPEG 摄像头（端子 MX1.25，线序 `5V · D− · D+ · GND`）。
+> 建议 **上电前插好摄像头**，再问「你看到了什么」。需 Full-Speed UVC MJPEG 摄像头（端子 MX1.25，线序 `5V · D− · D+ · GND`）。摄像头 5V 由 **GPIO40 MOS 管**控制，小智固件初始化摄像头时会拉高 GPIO40。
 
 ---
 
@@ -408,31 +413,59 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 ### 屏幕怎么接
 
-用杜邦线把 ST7789 模组接到扩展口。这 6 个脚在带屏固件里专供屏幕，不能再拿去接舵机或传感器。舵机信号改接 **GPIO38**。
+用杜邦线把 ST7789 模组接到扩展口。**SCL / SDA / DC** 必须接到 MCU；**RST / CS / BLK** 可以按下面两种接法二选一。舵机信号仍接 **GPIO38**。
 
-| 屏幕丝印 | 接到 | 说明 |
-|----------|------|------|
-| VCC | 板载 **3.3V** | 逻辑电平 3.3V。不要接到 5V，也不要接到 6–15V 电池 |
-| GND | 板载 **GND** | 与电池负极、舵机负极共地 |
-| SCL / SCK | **GPIO4** | SPI 时钟 |
-| SDA / MOSI | **GPIO5** | SPI 数据，主出从入 |
-| RST / RES | **GPIO6** | 复位，低电平有效 |
-| DC / RS | **GPIO7** | 命令 / 数据选择 |
-| CS | **GPIO15** | 片选，低电平有效 |
-| BLK / BL / LED | **GPIO16** | 背光。固件用 PWM 调亮度，不要把 BLK 直接焊死到 3.3V 或 5V |
+**VCC 按屏幕规格选供电。** 很多 ST7789 模组自带 3.3V LDO，**3.3V 和 5V 都能用**；少数模组只标 3.3V，就只接 3.3V。不确定时直接问屏幕卖家，或看屏幕背面有没有 3.3V / 5V 的丝印、贴纸。SCL / SDA / DC 是 ESP32-S3 的 **3.3V 逻辑**，不要接到 5V。VCC / RST / BLK **不要接到 6–15V 电池**。
 
-接线示意：
+#### 引脚接法对照
+
+| 屏幕丝印 | 全 GPIO 接法（默认可调背光） | 省 IO 接法 | 说明 |
+|----------|------------------------------|------------|------|
+| VCC | 板载 **3.3V 或 5V**（看模组） | 同左 | 按屏幕参数选：问卖家，或看背面丝印 / 贴纸。约一半模组 3.3V / 5V 都支持。不要接到 6–15V 电池 |
+| GND | 板载 **GND** | 同左 | 与电池负极、舵机负极共地 |
+| SCL / SCK | **GPIO4** | **GPIO4** | SPI 时钟，必须接 MCU |
+| SDA / MOSI | **GPIO5** | **GPIO5** | SPI 数据，必须接 MCU |
+| DC / RS | **GPIO7** | **GPIO7** | 命令 / 数据，必须接 MCU |
+| RST / RES | **GPIO6** | **5V** | 低电平复位。接到 5V 等于一直使能，**省 GPIO6** |
+| CS | **GPIO15** | **GND** | 低电平片选。接地等于一直选中，**省 GPIO15** |
+| BLK / BL / LED | **GPIO16** | **5V** | 全 GPIO 时固件 PWM 调亮度；接到 5V 背光常亮，**省 GPIO16** |
+
+省 IO 接法一共少用 3 个脚（GPIO6 / 15 / 16），代价是语音「调亮度」无效，背光常亮。**这套接法可能需要改代码**：默认固件仍会占用 GPIO6 / 15 / 16 做复位、片选和背光 PWM。要把这三脚空出来给别的外设，或上电不亮 / 花屏时，改 `esp32-s3-ai-dev-board-xiaozhi-st7789-idf/main/boards/esp32-s3-ai-dev-board/config.h`：
+
+| 省 IO 接线 | 可能要改的宏 | 改成 |
+|------------|--------------|------|
+| RST → 5V | `DISPLAY_SPI_RESET_PIN` | `GPIO_NUM_NC`（改由软件复位） |
+| CS → GND | `DISPLAY_SPI_CS_PIN` | `GPIO_NUM_NC`（一直片选，不再驱动 GPIO15） |
+| BLK → 5V | `DISPLAY_BACKLIGHT_PIN` | `GPIO_NUM_NC`（不再 PWM GPIO16） |
+
+改完后重新编译烧录。`DISPLAY_BACKLIGHT_PIN` 改成 `GPIO_NUM_NC` 时，还要在同目录 `esp32_s3_ai_dev_board.cc` 里不要再创建 `PwmBacklight`，否则 LEDC 会绑到无效脚。扩展口 **5V 要外接 6–15V 电池才有效**；只插 USB 时若屏不亮，把 VCC / RST / BLK 改接到板载 **3.3V**（模组支持 3.3V 时）。模组规格只写 3.3V 时，VCC / RST / BLK 都接 3.3V，不要接 5V。
+
+全 GPIO 接法示意：
 
 ```text
 ST7789 240x240                ESP32-S3 AI 开发板
-VCC  -----------------------> 3.3V
+VCC  -----------------------> 3.3V 或 5V（看模组）
 GND  -----------------------> GND
 SCL  -----------------------> GPIO4
 SDA  -----------------------> GPIO5
-RST  -----------------------> GPIO6
 DC   -----------------------> GPIO7
+RST  -----------------------> GPIO6
 CS   -----------------------> GPIO15
 BLK  -----------------------> GPIO16
+```
+
+省 IO 接法示意（CS 接地、RST / BLK 接 5V）：
+
+```text
+ST7789 240x240                ESP32-S3 AI 开发板
+VCC  -----------------------> 3.3V 或 5V（看模组）
+GND  -----------------------> GND
+SCL  -----------------------> GPIO4
+SDA  -----------------------> GPIO5
+DC   -----------------------> GPIO7
+RST  -----------------------> 5V          ← 一直使能，省 GPIO6
+CS   -----------------------> GND         ← 一直片选，省 GPIO15
+BLK  -----------------------> 5V          ← 背光常亮，省 GPIO16
 ```
 
 固件里的屏参（一般不用改）：
@@ -448,7 +481,7 @@ BLK  -----------------------> GPIO16
 
 | 现象 | 先查什么 |
 |------|----------|
-| 完全不亮 | VCC 是否接到 3.3V、GND 是否共地、BLK 是否接到 GPIO16 |
+| 完全不亮 | VCC 是否按模组接到 3.3V 或 5V、GND 是否共地；全 GPIO 时 BLK 接 GPIO16，省 IO 时 BLK 接 5V（只插 USB 时 5V 可能没电，改接 3.3V 试） |
 | 有背光但花屏、竖条 | SCL 与 SDA 是否接反；杜邦线是否过长；时钟保持 20 MHz |
 | 画面上下颠倒或左右反 | 模组扫描方向不同。只改这一块板的 `DISPLAY_MIRROR_X` / `DISPLAY_MIRROR_Y`，不要改其它板型的引脚 |
 | Wi-Fi 图标跑到屏幕竖向中间、文字被切成点 | `DISPLAY_OFFSET_Y` 被改成了 80。这块屏保持 **0** |
@@ -465,7 +498,7 @@ BLK  -----------------------> GPIO16
 
 舵机脉宽 50 Hz，500 µs = 0°，1500 µs = 90°，2500 µs = 180°。上电默认停在 **90°**，电机默认两脚都是低电平（停止）。
 
-> 只插 USB 时可以亮屏、配网、对话，但电机不会转，舵机一般也不动。测 MCP 控制前先接好 **6–15V** 锂电池（推荐 2 节串联，最多 3 节），并核对正负极。
+> 只插 USB、VCC 接到 3.3V 时可以亮屏、配网、对话，但电机不会转，舵机一般也不动；RST / BLK 若接 5V，只插 USB 时这根 5V 可能没电。测 MCP 控制前先接好 **6–15V** 锂电池（推荐 2 节串联，最多 3 节），并核对正负极。
 
 ### 设备端 MCP 怎么用
 
@@ -493,9 +526,9 @@ BLK  -----------------------> GPIO16
 | 你说 | 设备端工具 | 板子做什么 |
 |------|------------|------------|
 | 音量调到 50 / 大声一点 | `self.audio_speaker.set_volume` | 扬声器音量 0–100 |
-| 屏幕亮度调到 30 / 调亮一点 | `self.screen.set_brightness` | GPIO16 背光 PWM，0–100 |
+| 屏幕亮度调到 30 / 调亮一点 | `self.screen.set_brightness` | GPIO16 背光 PWM，0–100。BLK 已直接接 5V 时常亮，调了不变 |
 | 切换深色主题 / 浅色主题 | `self.screen.set_theme` | 界面改为 `dark` 或 `light` |
-| 你看到了什么 | `self.camera.take_photo` | 拍一张 USB 摄像头画面并描述。摄像头要在上电前插好 |
+| 你看到了什么 | `self.camera.take_photo` | 拍一张 USB 摄像头画面并描述。摄像头要在上电前插好；固件会拉高 GPIO40 给摄像头供电 |
 
 说明：
 
@@ -512,12 +545,23 @@ BLK  -----------------------> GPIO16
 3. 说「你好小智」，状态变为「聆听中...」。  
 4. 说「**电机正转**」「**电机反转**」「**电机停止转动**」，第 1 路电机应跟着转和停。  
 5. 说「**舵机转动到 80 度**」「**舵机转动到 110 度**」「**舵机回中**」，GPIO38 舵机应转到对应角度（回中为 90 度）。  
-6. 说「屏幕亮度调到 20」，背光应明显变暗；再说「调亮一点」应恢复。  
+6. 全 GPIO 接法时，说「屏幕亮度调到 20」，背光应明显变暗；再说「调亮一点」应恢复。BLK 已接 5V 的省 IO 接法背光常亮，这一步可跳过。  
 7. 已接摄像头时，可以问「你看到了什么」。
 
 ---
 
 ## 硬件引脚速查（各例共用）
+
+### WS2812B 灯珠
+
+| 项目 | 说明 |
+|------|------|
+| 数量 | **2 颗**，单线串接 |
+| 数据脚 | **GPIO39**（RMT 输出） |
+| 供电 | 板载 3.3V / 5V 电路已接好，无需再飞线 |
+| 固件 | 仅 `test-idf` 网页「灯珠」Tab 控制；小智 / 麦克纳姆例程默认不驱动这两颗灯 |
+
+上电默认：灯珠 1 蓝色、灯珠 2 绿色。网页可给两颗灯配置不同颜色与模式（常亮 / 呼吸 / 彩虹 / 闪烁等）。
 
 ### 电机布局与驱动方式（俯视，车头朝上）
 
@@ -618,7 +662,7 @@ digitalWrite(IN2, LOW);
 1. **信号电平为 ESP32-S3 3.3V 逻辑**；5V 针只给外设供电，不要把 5V 接到 IO 信号脚。  
 2. 扩展口 **5V 依赖外接 6–15V 动力电**；只插 USB 时 5V 无效，舵机 / 多数 5V 模块不会工作（见「供电与接线」）。  
 3. 同一组脚不要同时当舵机与其它外设混用；改接后需同步改固件，勿再按舵机网页 Tab 硬控。  
-4. 烧录 **带屏小智**（`xiaozhi-st7789-idf`）时，GPIO4 / 5 / 6 / 7 / 15 / 16 固定给 ST7789，接法见「[屏幕怎么接](#屏幕怎么接)」。舵机信号改接 **GPIO38**，语音口令见「[设备端 MCP 怎么用](#设备端-mcp-怎么用)」。
+4. 烧录 **带屏小智**（`xiaozhi-st7789-idf`）时，**GPIO4 / 5 / 7** 必须给 ST7789（SCL / SDA / DC）。RST / CS / BLK 默认同 GPIO6 / 15 / 16；也可 RST 接 5V、CS 接地、BLK 接 5V，省掉这 3 个 IO，**可能要改 `config.h` 里对应宏为 `GPIO_NUM_NC`**。对照表见「[屏幕怎么接](#屏幕怎么接)」。舵机信号改接 **GPIO38**，语音口令见「[设备端 MCP 怎么用](#设备端-mcp-怎么用)」。
 
 ### 音频 / BOOT0
 
@@ -631,7 +675,7 @@ digitalWrite(IN2, LOW);
 
 **重点：** 功放不使用（没有在播放声音）时，CTRL 必须为低电平，NS4168 关断；只有播放声音时才把 GPIO12 拉高（约 3.3V，右声道）。该脚有 10k 上拉到 3.3V，悬空会被拉高，空闲时要输出低电平，不能只改成输入。
 
-- **`test-idf`**：按住 BOOT0 录音，松开播放（`audio_loopback.*`，对齐 xiaozhi `NoAudioCodecSimplex`）。  
+- **`test-idf`**：按住 BOOT0 录音，松开播放（`audio_loopback.*`，对齐 xiaozhi `NoAudioCodecSimplex`）。网页「音频」Tab 点 **「播放测试音」** 会播放：「欢迎使用ESP32 AI开发板」（内嵌 16 kHz WAV）。  
 - **`xiaozhi`**：同一组 I2S 引脚做唤醒与 TTS。  
 - 板载 **扬声器** 外接端子为 **MX1.25**。
 
@@ -641,6 +685,15 @@ digitalWrite(IN2, LOW);
 |------|------|
 | D− (DM) | 19 |
 | D+ (DP) | 20 |
+| 电源开关（MOS 管） | **40** |
+
+摄像头 5V **不是常供电**：由 **GPIO40** 经 MOS 管开关，**拉高 GPIO40 摄像头才有电，拉低则断电**。**不用摄像头时必须把 GPIO40 拉低断电，防止摄像头发烫。**
+
+| 固件 | 怎么上电 |
+|------|----------|
+| `test-idf` | 网页「摄像头」Tab 点 **「打开摄像头」** 拉高 GPIO40；「关闭摄像头」或离开该 Tab 拉低断电。不用时请关闭，避免发烫 |
+| `mecanum-robot` | 网页点 **「打开摄像头」** 拉高 GPIO40；「关闭摄像头」拉低断电。不用时请关闭，避免发烫 |
+| `xiaozhi` / `xiaozhi-st7789` | 初始化摄像头时自动拉高 GPIO40；不用时仍应拉低 GPIO40，避免发烫 |
 
 板载摄像头端子为 **MX1.25**，线序（从供电侧起）：
 
@@ -685,16 +738,16 @@ digitalWrite(IN2, LOW);
 
 2. **先跑 test-idf**  
    - 能搜到 `ESP32-S3-AI-Board-XXXXXX`，浏览器能开 `http://192.168.4.1/`。  
-   - 电机正反转、舵机摆角、摄像头预览均正常。  
-   - 按住 BOOT0 录音、松开能听到回放。
+   - 电机正反转、舵机摆角、摄像头预览（点「打开摄像头」拉高 GPIO40；不用时关闭防发烫）、灯珠变色均正常。  
+   - 「音频」Tab 点「播放测试音」能听到「欢迎使用ESP32 AI开发板」；按住 BOOT0 录音、松开能听到回放。
 
 3. **再跑 mecanum-robot**  
    - 能搜到 `Mecanum-Robot-XXXXXX`；十方向遥控与失联停车正常。  
-   - GPIO38 云台滑块 / 左 0° · 中 90° · 右 180° 可用；摄像头顶部预览正常。
+   - GPIO38 云台滑块 / 左 0° · 中 90° · 右 180° 可用；点「打开摄像头」后顶部预览正常。不用时关闭防发烫。
 
 4. **xiaozhi**  
    - IDF ≥ 6.0.1；配网成功；唤醒与 TTS 正常。  
-   - 上电前已插好 UVC 摄像头；可问「你看到了什么」。
+   - 上电前已插好 UVC 摄像头；固件已拉高 GPIO40 供电；可问「你看到了什么」。
 
 5. **xiaozhi-st7789**  
    - 屏幕为 ST7789 240×240。  
@@ -715,7 +768,7 @@ esp32-s3-ai-dev-board/
 ├── esp32-s3-ai-dev-board-test-idf/                    ← 综合硬件自检
 │   ├── README.md / README.pdf
 │   ├── esp32-s3-ai-dev-board-test-idf.bin             ← 预编译合并固件
-│   └── main/                                          ← 电机 / 扩展 IO / 摄像头 / BOOT0 录音回放 / SoftAP 网页
+│   └── main/                                          ← 电机 / 扩展 IO / 摄像头 / WS2812B / 音频 Tab（播放「欢迎使用ESP32 AI开发板」）/ BOOT0 录音回放 / SoftAP 网页
 ├── esp32-s3-ai-dev-board-mecanum-robot/
 │   ├── README.md / README.pdf                         ← 本目录索引
 │   └── esp32-s3-ai-dev-board-mecanum-robot-idf/       ← 麦克纳姆轮遥控
@@ -744,13 +797,16 @@ A：涉及摄像头的固件已关闭 USB-JTAG。请改用 **UART** 口，波特
 A：正常。SoftAP 一般不上网。选择「仍要连接 / 保持连接」，再打开 `http://192.168.4.1/`。
 
 **Q：摄像头 Tab / 遥控页没画面？**  
-A：确认是 Full-Speed UVC **MJPEG** 摄像头；端子为 **MX1.25**，线序 **`5V · D− · D+ · GND`**；建议上电前插好，再刷新页面。`mecanum-robot` 页面顶部即为 MJPEG 预览。
+A：先确认 **GPIO40 已拉高**。摄像头 5V 由 MOS 管控制，GPIO40 为低时没有电。`test-idf` / `mecanum-robot` 要点「打开摄像头」；小智固件会在启动摄像头时自动拉高。再确认是 Full-Speed UVC **MJPEG** 摄像头；端子为 **MX1.25**，线序 **`5V · D− · D+ · GND`**。不用摄像头时请拉低 GPIO40，避免发烫。
 
 **Q：麦克纳姆方向反了 / 斜走不对？**  
 A：对调对应电机两根线，或改 `board_pins.hpp` 里的 `kMotor*Invert`；运动学见 `mecanum_drive.cpp`。
 
 **Q：按住 BOOT0 没声音 / 录不到？**  
-A：确认烧的是带 `audio_loopback` 的 `test-idf`；BOOT0 为 **IO0**（按下为低）；扬声器端子 **MX1.25** 已接好；说话时对着板载麦克风，松开后才播放。最长约 8s。
+A：确认烧的是带 `audio_loopback` 的 `test-idf`；BOOT0 为 **IO0**（按下为低）；扬声器端子 **MX1.25** 已接好；说话时对着板载麦克风，松开后才播放。最长约 8s。也可先到网页「音频」Tab 点 **「播放测试音」**，应听到「欢迎使用ESP32 AI开发板」，用来先确认喇叭通路。
+
+**Q：网页点播放没声音？**  
+A：烧的必须是 `test-idf`。打开 `http://192.168.4.1/` →「音频」Tab → **「播放测试音」**，扬声器应说出「欢迎使用ESP32 AI开发板」。若正在按住 IO0 录音则按钮会失败。喇叭端子 **MX1.25**；GPIO12 仅在播放时拉高。
 
 **Q：电机 / 舵机不动？**  
 A：最常见是 **只插了 USB**。请外接 **6–15V** 锂电池后再测；详见「供电与接线」。电机方向反了就对调两根线。
@@ -770,18 +826,24 @@ A：不能。需要 **ESP-IDF ≥ 6.0.1**，推荐 **v6.1**，并用 `scripts/bu
 **Q：GPIO1 / GPIO2 作电机脚会不会影响启动？**  
 A：它们与 strapping 相关。请保证上电电平符合启动要求；若偶发启动异常，优先检查上电时这两脚的外部电路状态。
 
+**Q：灯珠不亮 / 网页没有「灯珠」Tab？**  
+A：板载 **2 颗 WS2812B** 在 **GPIO39**，由 `test-idf` 网页「灯珠」Tab 控制。小智、麦克纳姆固件默认不驱动这两颗灯。请确认烧录的是本仓库的 `test-idf` 合并包。
+
 **Q：只想改小智板级引脚去哪改？**  
 A：不带电机 MCP 的语音版在 `esp32-s3-ai-dev-board-xiaozhi-esp32-idf/main/boards/esp32-s3-ai-dev-board/`。带 ST7789 和语音控电机 / 舵机的在 `esp32-s3-ai-dev-board-xiaozhi-st7789-idf/main/boards/esp32-s3-ai-dev-board/`。不要直接改其它板型目录来「将就」本板。
 
 **Q：怎么用语音转电机和舵机？**  
 A：烧录 `xiaozhi-st7789-idf`，外接 6–15V 电池。唤醒后说「电机正转」「电机反转」「电机停止转动」，或「舵机转动到 80 度」「舵机回中」。电机是第 1 路 GPIO13/14，舵机是 GPIO38。
 
+**Q：ST7789 只能接 3.3V 吗？能少用几个 IO 吗？**  
+A：VCC 按屏幕规格选，很多模组 3.3V / 5V 都能用，不要接到 6–15V 电池。不确定就问卖家，或看屏幕背面有没有 3.3V / 5V 参数。SCL / SDA / DC 仍是 3.3V 逻辑。省 IO：CS 接地、RST 接 5V、BLK 接 5V，可空出 GPIO15 / 6 / 16；背光常亮，语音调亮度无效。这套接法**可能要改代码**：把 `config.h` 里 `DISPLAY_SPI_RESET_PIN` / `DISPLAY_SPI_CS_PIN` / `DISPLAY_BACKLIGHT_PIN` 改成 `GPIO_NUM_NC` 后再编译。
+
 ---
 
 ## 学习路径建议
 
-1. **`test-idf`**：确认电机正反转、舵机摆角、摄像头预览、BOOT0 录音回放都正常。  
-2. **`mecanum-robot-idf`**：接好麦克纳姆轮与 GPIO38 舵机，用网页十方向遥控，并预览 USB 摄像头。  
+1. **`test-idf`**：确认电机正反转、舵机摆角、摄像头预览（打开摄像头拉高 GPIO40；不用时关闭防发烫）、灯珠变色、网页播放「欢迎使用ESP32 AI开发板」、BOOT0 录音回放都正常。  
+2. **`mecanum-robot-idf`**：接好麦克纳姆轮与 GPIO38 舵机，用网页十方向遥控；点「打开摄像头」预览 USB 画面，不用时关闭防发烫。  
 3. **`xiaozhi-esp32-idf`**：配网后体验语音唤醒与对话；接上摄像头后问「你看到了什么」做看图问答。  
 4. **`xiaozhi-st7789-idf`**：ST7789 240×240 屏；说「电机正转 / 反转 / 停止」控制第 1 路电机，说「舵机转动到 N 度 / 舵机回中」控制 GPIO38。
 

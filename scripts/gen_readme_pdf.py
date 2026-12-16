@@ -216,7 +216,7 @@ class DocPDF(FPDF):
         # Feature chips under cover
         y = 66
         x = MARGIN_X
-        for label in ("ST7789", "语音 MCP", "电机", "舵机", "USB 摄像头", "ESP-IDF v6.1"):
+        for label in ("ST7789", "语音 MCP", "WS2812", "电机", "舵机", "USB 摄像头", "ESP-IDF v6.1"):
             x += self._chip(x, y, label)
         self.set_y(78)
 

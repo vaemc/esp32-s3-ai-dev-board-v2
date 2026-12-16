@@ -90,11 +90,41 @@ esp_err_t statusHandler(httpd_req_t *req)
 {
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "ssid", WifiAp::instance().ssid());
+    cJSON_AddBoolToObject(root, "camera_powered", UsbCamera::instance().powered());
     cJSON_AddBoolToObject(root, "camera_connected", UsbCamera::instance().connected());
     cJSON_AddStringToObject(root, "direction", MecanumDrive::instance().currentName());
     cJSON_AddNumberToObject(root, "servo", ServoDriver::instance().getAngle());
     cJSON_AddNumberToObject(root, "servo_gpio", static_cast<int>(board::kServoPin));
     return sendJson(req, root);
+}
+
+esp_err_t cameraPowerHandler(httpd_req_t *req)
+{
+    std::string body;
+    if (readBody(req, body) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "body");
+    }
+    cJSON *json = cJSON_Parse(body.c_str());
+    if (!json) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "json");
+    }
+    const cJSON *on = cJSON_GetObjectItem(json, "on");
+    bool enable = false;
+    if (cJSON_IsBool(on)) {
+        enable = cJSON_IsTrue(on);
+    } else if (cJSON_IsNumber(on)) {
+        enable = on->valueint != 0;
+    } else {
+        cJSON_Delete(json);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "fields");
+    }
+    cJSON_Delete(json);
+    if (UsbCamera::instance().setPower(enable) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "power");
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, "{\"ok\":true}", HTTPD_RESP_USE_STRLEN);
 }
 
 esp_err_t commandHandler(httpd_req_t *req)
@@ -234,6 +264,13 @@ esp_err_t WebServer::start()
         {.uri = "/api/command",
          .method = HTTP_POST,
          .handler = commandHandler,
+         .user_ctx = nullptr,
+         .is_websocket = false,
+         .handle_ws_control_frames = false,
+         .supported_subprotocol = nullptr},
+        {.uri = "/api/camera",
+         .method = HTTP_POST,
+         .handler = cameraPowerHandler,
          .user_ctx = nullptr,
          .is_websocket = false,
          .handle_ws_control_frames = false,
