@@ -17,7 +17,8 @@ extern "C" void app_main(void)
     ESP_LOGI(TAG, "====== ESP32-S3 AI Dev Board · Mecanum Robot ======");
     ESP_LOGI(TAG, "10-dir drive | Servo GPIO38 | USB UVC stream | SoftAP Web UI");
 
-    ESP_ERROR_CHECK(UsbCamera::instance().setPower(false));
+    // 上电先拉高 GPIO40，给 USB 摄像头 MOS 管供电，再启动 USB Host 枚举
+    ESP_ERROR_CHECK(UsbCamera::instance().setPower(true));
     ESP_ERROR_CHECK(MecanumDrive::instance().init());
     ESP_ERROR_CHECK(ServoDriver::instance().init());
     ESP_ERROR_CHECK(WifiAp::instance().start());

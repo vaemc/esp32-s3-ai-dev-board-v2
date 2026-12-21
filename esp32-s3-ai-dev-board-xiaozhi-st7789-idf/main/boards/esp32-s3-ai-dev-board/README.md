@@ -77,7 +77,7 @@ ESP32-S3 N16R8 小智语音板。屏幕为 **ST7789 240×240** SPI LCD，并在�
 ## USB 摄像头
 
 - 端子 **MX1.25**，线序 `5V · D− · D+ · GND`（GPIO19 = D−，GPIO20 = D+）
-- 摄像头 5V 由 **GPIO40** 经 MOS 管开关：**拉高才供电，拉低断电**。本固件初始化摄像头时会自动拉高 GPIO40。`test-idf` / `mecanum-robot` 网页需手动点「打开摄像头」。**不用摄像头时请拉低 GPIO40 断电，防止发烫。**
+- 摄像头 5V 由 **GPIO40** 经 MOS 管开关：**拉高才供电，拉低断电**。本固件初始化摄像头时会自动拉高 GPIO40。`mecanum-robot` 上电也会自动拉高 GPIO40。`test-idf` 网页需手动点「打开摄像头」。**不用摄像头时请拉低 GPIO40 断电，防止发烫。**
 - 扬声器外接端子同样是 **MX1.25**
 - Full-Speed UVC MJPEG
 - 日志走 UART；USB-Serial-JTAG 已关闭，GPIO19/20 留给 OTG Host

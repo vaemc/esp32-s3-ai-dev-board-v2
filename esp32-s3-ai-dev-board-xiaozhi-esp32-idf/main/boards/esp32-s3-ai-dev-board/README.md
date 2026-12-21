@@ -22,7 +22,7 @@ This firmware leaves `BOOT_BUTTON_GPIO` / `BUILTIN_LED_GPIO` as `GPIO_NUM_NC` (n
 ## USB Camera
 
 - Board connector: **MX1.25**, wire order `5V · D− · D+ · GND` (GPIO19 = D− / DM, GPIO20 = D+ / DP)
-- Camera 5V is gated by a MOSFET on **GPIO40**: HIGH = powered, LOW = off. This firmware pulls GPIO40 high when the camera stack starts. On `test-idf` / `mecanum-robot`, use the **Open camera** button. Pull GPIO40 low when the camera is not in use so it does not heat up.
+- Camera 5V is gated by a MOSFET on **GPIO40**: HIGH = powered, LOW = off. This firmware pulls GPIO40 high when the camera stack starts. `mecanum-robot` also powers the camera at boot. On `test-idf`, use the **Open camera** button. Pull GPIO40 low when the camera is not in use so it does not heat up.
 - Speaker external connector is also **MX1.25**
 - Full-Speed UVC MJPEG cameras (same stack as `esp32-s3-ai-dev-board-test-idf`)
 - Console uses UART; USB-Serial-JTAG is disabled so GPIO19/20 can be OTG Host

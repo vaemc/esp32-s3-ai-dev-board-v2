@@ -149,7 +149,7 @@ input[type=range]::-webkit-slider-thumb{
       <button class="chip cam-on" id="camOpen" type="button">打开摄像头</button>
       <button class="chip" id="camClose" type="button">关闭摄像头</button>
     </div>
-    <p class="hint" style="text-align:left;margin:0 0 10px">点「打开」把 <b>GPIO40</b> 拉高供电。<b>不用时请关掉</b>，拉低 GPIO40 断电，避免发烫。</p>
+    <p class="hint" style="text-align:left;margin:0 0 10px">上电已拉高 <b>GPIO40</b> 给摄像头供电，页面会自动预览。<b>不用时请点「关闭摄像头」</b>，拉低 GPIO40 断电，避免发烫。</p>
     <div class="cam-wrap">
       <img id="cam" alt="camera" style="display:none"/>
       <div class="cam-badge" id="camBadge">未打开</div>

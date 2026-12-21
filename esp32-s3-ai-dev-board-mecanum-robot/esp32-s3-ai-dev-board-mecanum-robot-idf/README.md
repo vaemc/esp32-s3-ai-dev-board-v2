@@ -10,7 +10,7 @@ ESP-IDF **v6.1** C++ 工程：板载 SoftAP 打开网页，支持 **十方向麦
 | 十方向遥控 | 前进 / 后退 / 左移 / 右移 / 四斜向 / 顺时针 / 逆时针（高低电平全速） |
 | 失联停车 | 方向指令超过约 400 ms 未刷新则自动停车 |
 | 摄像头云台 | **GPIO38** 水平舵机；滑块 + 快捷角按钮 **左 0° / 中 90° / 右 180°**，上电默认 90° |
-| 摄像头 | USB UVC MJPEG 实时预览（`GET /stream`，异步推流，不阻塞遥控）；网页点「打开摄像头」拉高 **GPIO40** 供电；不用时关闭，避免发烫 |
+| 摄像头 | USB UVC MJPEG 实时预览（`GET /stream`，异步推流，不阻塞遥控）；**上电自动拉高 GPIO40 给摄像头供电**；网页仍可关闭断电，避免发烫 |
 | 双通道协议 | HTTP `POST /api/command`（主）+ WebSocket `ws://IP/ws`（辅） |
 
 ## 快速开始
@@ -28,7 +28,7 @@ idf.py -p /dev/ttyUSB0 flash monitor
 1. 外接 **6–15V** 锂电池（推荐 2 节串联，最多 3 节）；USB **只烧录**，不给电机 / 舵机 / 5V 供电。  
 2. 手机/电脑连接 Wi-Fi：`Mecanum-Robot-XXXXXX`（无密码）。  
 3. 浏览器打开：http://192.168.4.1/  
-4. 点页面顶部 **「打开摄像头」**（拉高 GPIO40）即可预览。**不用时请点「关闭摄像头」** 拉低 GPIO40，避免发烫。
+4. 上电后固件已拉高 **GPIO40** 给摄像头供电，打开网页即可看到预览。**不用时请点「关闭摄像头」** 拉低 GPIO40，避免发烫。
 
 > 控制台走 UART（USB-Serial-JTAG 已关闭，以便 GPIO19/20 作 USB OTG Host）。
 
@@ -68,7 +68,7 @@ MCPWM 50 Hz，脉宽 500–2500 µs ↔ 0–180°。网页逻辑 **0°=左、180
 | D+ (DP) | 20 |
 | 电源开关（MOS 管） | **40** |
 
-摄像头 5V 由 **GPIO40** 经 MOS 管开关：**拉高才供电，拉低断电**。网页点「打开摄像头」拉高 GPIO40；点「关闭摄像头」拉低断电。**不用摄像头时必须关闭，拉低 GPIO40，防止发烫。**
+摄像头 5V 由 **GPIO40** 经 MOS 管开关：**拉高才供电，拉低断电**。本固件**上电即拉高 GPIO40** 给摄像头供电。网页点「关闭摄像头」拉低断电；需要预览时再点「打开摄像头」。**不用摄像头时请关闭，拉低 GPIO40，防止发烫。**
 
 端子 **MX1.25**，线序：`5V · D− · D+ · GND`。需 Full-Speed 兼容的 UVC（MJPEG）摄像头。
 
@@ -112,7 +112,7 @@ main/
 | GET | `/` | 控制网页 |
 | GET | `/api/status` | `{ssid,direction,servo,camera_powered,camera_connected,...}` |
 | POST | `/api/command` | Body 为上述 JSON |
-| POST | `/api/camera` | `{"on":true\|false}`：拉高 / 拉低 GPIO40（MOS 管给摄像头 5V） |
+| POST | `/api/camera` | `{"on":true\|false}`：拉高 / 拉低 GPIO40（MOS 管给摄像头 5V）。上电默认已拉高 |
 | GET | `/ws` | WebSocket，帧内容同 JSON |
 | GET | `/stream` | MJPEG 流 |
 
