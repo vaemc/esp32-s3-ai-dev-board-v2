@@ -815,6 +815,12 @@ let activeTab='motors';
 let camStarted=false;
 let camPowered=false;
 let camBusy=false;
+let camEpoch=0;
+
+function renderCamStatus(powered, connected){
+  camPowered=!!powered;
+  $('#camStatus').textContent=!camPowered?'未供电（GPIO40 低）':(connected?'UVC 已连接 · MJPEG':'已供电 · 等待 UVC 设备…');
+}
 
 function stopCam(){
   const img=$('#camImg'), empty=$('#camEmpty');
@@ -832,7 +838,11 @@ function startCam(){
   const img=$('#camImg'), empty=$('#camEmpty');
   empty.style.display='grid';
   img.style.display='none';
-  img.onload=()=>{img.style.display='block';empty.style.display='none'};
+  img.onload=()=>{
+    img.style.display='block';
+    empty.style.display='none';
+    if(camPowered) renderCamStatus(true,true);
+  };
   img.onerror=()=>{img.style.display='none';empty.style.display='grid'};
   img.src='/stream?ts='+Date.now();
 }
@@ -841,9 +851,10 @@ async function openCam(){
   if(camBusy) return;
   if(camPowered && camStarted) return;
   camBusy=true;
+  camEpoch++;
   try{
     await api('/api/camera',{on:true});
-    camPowered=true;
+    renderCamStatus(true,false);
     startCam();
     toast('GPIO40 已拉高，摄像头上电');
   }catch(e){toast('打开摄像头失败')}
@@ -853,10 +864,11 @@ async function openCam(){
 async function closeCam(silent){
   if(camBusy) return;
   camBusy=true;
+  camEpoch++;
   stopCam();
   try{
     await api('/api/camera',{on:false});
-    camPowered=false;
+    renderCamStatus(false,false);
     if(!silent) toast('GPIO40 已拉低，摄像头断电');
   }catch(e){if(!silent) toast('关闭摄像头失败')}
   finally{camBusy=false}
@@ -925,18 +937,19 @@ $('#audioPlayMp3').onclick=async()=>{
 };
 
 async function poll(){
+  const epoch=camEpoch;
   try{
     const s=await api('/api/status');
     $('#aliveDot').classList.add('on');
     $('#aliveText').textContent=(s.ssid?s.ssid+' · ':'')+'192.168.4.1';
-    if(activeTab==='camera'){
-      camPowered=!!s.camera_powered;
-      if(camPowered){
-        $('#camStatus').textContent=s.camera_connected?'UVC 已连接 · MJPEG':'已供电 · 等待 UVC 设备…';
+    if(activeTab==='camera' && !camBusy && epoch===camEpoch){
+      const live=camStarted && $('#camImg').style.display==='block';
+      const powered=!!s.camera_powered || live;
+      renderCamStatus(powered, !!s.camera_connected || live);
+      if(powered){
         if(!camStarted) startCam();
-      }else{
-        $('#camStatus').textContent='未供电（GPIO40 低）';
-        if(camStarted) stopCam();
+      }else if(camStarted){
+        stopCam();
       }
     }
     if(activeTab==='motors' && Array.isArray(s.motors)){

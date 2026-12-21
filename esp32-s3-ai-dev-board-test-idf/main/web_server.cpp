@@ -373,18 +373,20 @@ esp_err_t cameraPowerHandler(httpd_req_t *req)
     return httpd_resp_send(req, "{\"ok\":true}", HTTPD_RESP_USE_STRLEN);
 }
 
-esp_err_t streamHandler(httpd_req_t *req)
+// MJPEG 必须异步：阻塞式 while 会占死整个 httpd，/api/status 无法返回，
+// 页面就会一直停在打开前的「未供电（GPIO40 低）」，而画面其实已经在推流。
+void streamTask(void *arg)
 {
+    auto *req = static_cast<httpd_req_t *>(arg);
     esp_err_t res =
         httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=" MJPEG_BOUNDARY);
-    if (res != ESP_OK) {
-        return res;
+    if (res == ESP_OK) {
+        httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+        httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
     }
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 
     char hdr[96];
-    while (true) {
+    while (res == ESP_OK && UsbCamera::instance().powered()) {
         size_t len = 0;
         uint8_t *jpg = UsbCamera::instance().takeLatestJpegCopy(&len);
         if (!jpg) {
@@ -406,7 +408,25 @@ esp_err_t streamHandler(httpd_req_t *req)
         }
         vTaskDelay(pdMS_TO_TICKS(30));
     }
-    return res;
+
+    httpd_req_async_handler_complete(req);
+    vTaskDelete(nullptr);
+}
+
+esp_err_t streamHandler(httpd_req_t *req)
+{
+    httpd_req_t *copy = nullptr;
+    esp_err_t err = httpd_req_async_handler_begin(req, &copy);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "async begin failed: %s", esp_err_to_name(err));
+        return err;
+    }
+    BaseType_t ok = xTaskCreate(streamTask, "mjpeg", 6144, copy, 5, nullptr);
+    if (ok != pdPASS) {
+        httpd_req_async_handler_complete(copy);
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
 }
 
 } // namespace
@@ -425,6 +445,7 @@ esp_err_t WebServer::start()
 
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 10 * 1024;
+    cfg.max_open_sockets = 10;
     cfg.lru_purge_enable = true;
     cfg.max_uri_handlers = 16;
     cfg.uri_match_fn = httpd_uri_match_wildcard;
